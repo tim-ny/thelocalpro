@@ -1,5 +1,4 @@
 <script setup lang="ts">
-const currentYear = new Date().getFullYear()
 </script>
 
 <template>
@@ -32,16 +31,6 @@ const currentYear = new Date().getFullYear()
       <slot />
     </main>
 
-    <footer class="border-t border-default py-5">
-      <UContainer class="flex flex-col items-center justify-between gap-3 text-xs text-muted sm:flex-row">
-        <p>© {{ currentYear }} TheLocalPro. All rights reserved.</p>
-        <nav aria-label="Auth footer" class="flex items-center gap-4">
-          <NuxtLink to="/privacy">Privacy</NuxtLink>
-          <NuxtLink to="/terms">Terms</NuxtLink>
-          <NuxtLink to="/support">Support</NuxtLink>
-          <NuxtLink to="/accessibility">Accessibility</NuxtLink>
-        </nav>
-      </UContainer>
-    </footer>
+    <AppFooter />
   </div>
 </template>

@@ -5,7 +5,7 @@ const currentYear = new Date().getFullYear()
 </script>
 
 <template>
-  <footer class="border-t border-default bg-default">
+  <footer class="hidden border-t border-default bg-default md:block">
     <UContainer class="py-12">
       <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
         <!-- Brand -->

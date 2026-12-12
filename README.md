@@ -105,7 +105,6 @@ Reusable `AuthShell`, `PasswordInput`, `SocialAuthButtons`; social buttons are *
 
 **Every settings submenu has its own URL** under `/settings/<section>`:
 - `/settings/profile`
-- `/settings/contact`
 - `/settings/notifications`
 - `/settings/security`
 - `/settings/appearance`
@@ -121,9 +120,8 @@ Reusable `AuthShell`, `PasswordInput`, `SocialAuthButtons`; social buttons are *
 
 **Inbox:** on opening, **left chat list + right conversation**; verified pros who’ve quoted + latest previews + unread numeric badges + replies + read tracking. Mobile shows list/thread + back.  
 **Settings:** vertical grouped navigation + section content, grouped **Personal · Jobs · Account · Notifications · Support**.  
-- Personal: Profile · Contact details · Appearance
-- Jobs: Job preferences
-- Account: Security · Privacy
+- Personal: Profile · Appearance
+- Account: Job preferences · Security · Privacy
 - Notifications: Notifications
 - Support: Help · Support · Accessibility
 

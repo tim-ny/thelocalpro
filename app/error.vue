@@ -54,7 +54,7 @@ async function goToLogin() { await clearError({ redirect: '/login' }) }
         <!-- Keep login recovery quiet + available without exposing diagnostics. -->
         <UButton v-if="statusCode === 401" class="mt-4" label="Use another account" size="sm" variant="ghost" @click="goToLogin" />
       </UContainer></UMain>
-      <footer class="border-t border-default py-4"><UContainer class="text-center text-xs text-muted">TheLocalPro · Simple help for your home</UContainer></footer>
+      <AppFooter />
     </div>
   </UApp>
 </template>

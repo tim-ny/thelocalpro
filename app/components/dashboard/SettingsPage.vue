@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DashboardResponse } from '../../../shared/types/dashboard'
 
-type SettingsSection = 'profile' | 'contact' | 'notifications' | 'security' | 'appearance' | 'job-preferences' | 'privacy' | 'help' | 'support' | 'accessibility'
+type SettingsSection = 'profile' | 'notifications' | 'security' | 'appearance' | 'job-preferences' | 'privacy' | 'help' | 'support' | 'accessibility'
 
 const route = useRoute()
 const { clear, user } = useUserSession()
@@ -9,13 +9,10 @@ const { clear, user } = useUserSession()
 const settingsGroups = [
   { title: 'Personal', items: [
     { label: 'Profile', value: 'profile', icon: 'i-lucide-user' },
-    { label: 'Contact details', value: 'contact', icon: 'i-lucide-contact' },
     { label: 'Appearance', value: 'appearance', icon: 'i-lucide-palette' },
   ] },
-  { title: 'Jobs', items: [
-    { label: 'Job preferences', value: 'job-preferences', icon: 'i-lucide-sliders-horizontal' },
-  ] },
   { title: 'Account', items: [
+    { label: 'Job preferences', value: 'job-preferences', icon: 'i-lucide-sliders-horizontal' },
     { label: 'Security', value: 'security', icon: 'i-lucide-shield-check' },
     { label: 'Privacy', value: 'privacy', icon: 'i-lucide-lock' },
   ] },
@@ -43,14 +40,15 @@ async function logout() { await clear(); await navigateTo('/login') }
 
 <template>
   <UCard>
-    <div class="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><h2 class="text-xl font-semibold tracking-tight text-highlighted">Settings</h2><p class="mt-1 text-sm text-muted">Profile, jobs, account, notifications + support.</p></div><UBadge color="neutral" variant="subtle">{{ displayName }}</UBadge></div>
+    <div class="mb-5"><h2 class="text-xl font-semibold tracking-tight text-highlighted">Settings</h2><p class="mt-1 text-sm text-muted">Profile, account, notifications + support.</p></div>
+    <!-- Mobile gets a dedicated grouped settings hub + section layout. -->
+    <DashboardMobileSettingsNav :section="String(route.params.section || '')" />
+
     <div class="grid gap-5 md:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside class="space-y-5 border-default md:border-r md:pr-4" aria-label="Settings sections"><div v-for="group in settingsGroups" :key="group.title"><h3 class="mb-2 px-2 text-xs font-semibold text-muted">{{ group.title }}</h3><UNavigationMenu :items="menuItems(group.items)" orientation="vertical" class="-mx-1" /></div></aside>
+      <aside class="hidden space-y-5 border-default md:block md:border-r md:pr-4" aria-label="Settings sections"><div v-for="group in settingsGroups" :key="group.title"><h3 class="mb-2 px-2 text-xs font-semibold text-muted">{{ group.title }}</h3><UNavigationMenu :items="menuItems(group.items)" orientation="vertical" class="-mx-1" /></div></aside>
 
-      <div class="min-w-0">
-        <div v-if="section === 'profile'"><div class="flex items-center gap-4"><UAvatar :src="profile?.avatarUrl || undefined" :alt="displayName" size="lg" /><div><h3 class="font-semibold text-highlighted">{{ displayName }}</h3><p class="text-sm text-muted">{{ profile?.email }}</p></div></div><dl class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2"><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Name</dt><dd class="mt-1 text-sm">{{ displayName }}</dd></div><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Member since</dt><dd class="mt-1 text-sm">{{ memberSince }}</dd></div></dl><div class="mt-5 flex flex-wrap gap-2"><UButton to="/post-job" label="Post a job" /><UButton to="/support" label="Support" variant="outline" color="neutral" /></div><p class="mt-4 text-xs text-muted">Profile editing isn’t connected yet.</p></div>
-
-        <div v-else-if="section === 'contact'" class="space-y-3"><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Email</p><p class="mt-1 text-sm text-muted">{{ profile?.email }}</p><UBadge class="mt-2" :color="profile?.emailVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.emailVerified ? 'Verified' : 'Verification pending' }}</UBadge></div><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Phone</p><p class="mt-1 text-sm text-muted">{{ profile?.phone || 'Not added' }}</p><UBadge class="mt-2" :color="profile?.phoneVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.phoneVerified ? 'Verified' : 'Verification pending' }}</UBadge></div><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Location</p><p class="mt-1 text-sm text-muted">{{ profile?.location || 'Not added' }}</p></div><p class="text-xs text-muted">Contact verification is checked when you post a job. Contact editing isn’t connected yet.</p></div>
+      <div class="min-w-0" :class="route.params.section ? 'block' : 'hidden md:block'">
+        <div v-if="section === 'profile'"><div class="flex items-center gap-4"><UAvatar :src="profile?.avatarUrl || undefined" :alt="displayName" size="lg" /><p class="truncate text-sm text-muted">{{ profile?.email }}</p></div><dl class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2"><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Email</dt><dd class="mt-1 break-all text-sm">{{ profile?.email }}</dd><UBadge class="mt-2" :color="profile?.emailVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.emailVerified ? 'Verified' : 'Verification pending' }}</UBadge></div><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Phone</dt><dd class="mt-1 text-sm">{{ profile?.phone || 'Not added' }}</dd><UBadge class="mt-2" :color="profile?.phoneVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.phoneVerified ? 'Verified' : 'Verification pending' }}</UBadge></div><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Location</dt><dd class="mt-1 text-sm">{{ profile?.location || 'Not added' }}</dd></div><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Member since</dt><dd class="mt-1 text-sm">{{ memberSince }}</dd></div></dl><p class="mt-4 text-xs text-muted">Contact verification is checked when you post a job. Contact + profile editing isn’t connected yet.</p><div class="mt-5 flex flex-wrap gap-2"><UButton to="/post-job" label="Post a job" /><UButton to="/support" label="Support" variant="outline" color="neutral" /></div></div>
 
         <div v-else-if="section === 'notifications'" class="space-y-4"><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Inbox</p><p class="mt-1 text-sm text-muted">{{ stats.unreadMessages }} unread message<span v-if="stats.unreadMessages !== 1">s</span>.</p><UButton to="/inbox" label="Open inbox" icon="i-lucide-inbox" size="sm" class="mt-3" /></div><UCheckbox :model-value="profile?.marketingOptIn ?? false" disabled name="marketingOptIn" label="Product updates" description="Current marketing preference; editing will be added." /><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Essential notifications</p><p class="mt-1 text-sm text-muted">Account verification, job, message + booking notifications keep customers + pros informed.</p></div><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Optional reminders</p><p class="mt-1 text-sm text-muted">Maintenance, home-project + marketing preferences can be separated when those features are added.</p></div></div>
 

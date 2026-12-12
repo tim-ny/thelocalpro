@@ -35,7 +35,7 @@ async function goTab(value: string | number) {
 <template>
   <UContainer class="mx-auto max-w-5xl px-4 py-5 sm:px-6 md:py-7">
     <!-- Compact customer details + profile picture with subtle right-side patterns. -->
-    <UCard class="mb-3 overflow-hidden shadow-sm" variant="outline" :ui="{ body: 'p-3 sm:p-4' }">
+    <UCard class="mb-3 hidden overflow-hidden shadow-sm md:block" variant="outline" :ui="{ body: 'p-3 sm:p-4' }">
       <div class="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div class="min-w-0"><p class="text-[11px] text-muted">Welcome back, {{ firstName }}</p><h1 class="mt-0.5 truncate text-lg font-semibold tracking-tight text-highlighted sm:text-xl">{{ displayName }}</h1><p class="mt-0.5 truncate text-xs text-muted">{{ profile?.email || user?.email }} · Member since {{ memberSince }}</p><UButton to="/post-job" label="Post a job" icon="i-lucide-file-text" size="xs" class="mt-2" /></div>
         <div class="relative flex size-16 shrink-0 items-center justify-end overflow-hidden rounded-md sm:size-18">
@@ -55,8 +55,14 @@ async function goTab(value: string | number) {
 
     <UAlert v-if="error" title="Couldn’t load your dashboard" :description="error.message" color="error" variant="subtle" class="mb-4" :ui="{ title:'text-sm font-medium text-highlighted', description:'text-sm opacity-100 text-highlighted', icon:'shrink-0 size-5 text-error' }"><template #actions><UButton label="Retry" size="sm" @click="() => refresh()" /></template></UAlert>
 
-    <!-- Horizontal tab section. Every tab has its own route + deep-link URL. -->
-    <UTabs :model-value="props.activeTab" :items="tabs" :content="false" class="mb-3 overflow-x-auto" @update:model-value="goTab" />
+    <!-- Desktop horizontal tab section. Every tab has its own route + deep-link URL. -->
+    <UTabs :model-value="props.activeTab" :items="tabs" :content="false" class="mb-3 hidden overflow-x-auto lg:block" @update:model-value="goTab" />
+
+    <!-- Mobile primary action. Keep it above bottom navbar + clear of content. -->
+    <UButton to="/post-job" icon="i-lucide-plus" label="Post a job" color="primary" size="sm" class="fixed bottom-[calc(4.75rem+max(0.35rem,env(safe-area-inset-bottom)))] right-4 z-50 shadow-lg lg:hidden" />
+
+    <!-- Mobile bottom navbar. -->
+    <nav class="fixed inset-x-0 bottom-0 z-50 border-t border-default bg-default/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden" aria-label="Mobile dashboard primary navigation"><ul class="grid grid-cols-4"><li v-for="item in tabs.filter(item => item.value !== 'settings')" :key="item.value"><NuxtLink :to="item.to" class="flex w-full flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px] font-medium" :class="props.activeTab === item.value ? 'text-primary' : 'text-muted'" :aria-current="props.activeTab === item.value ? 'page' : undefined"><UIcon :name="item.icon" class="size-5" /><span>{{ item.value === 'active' ? 'Active' : item.value === 'quoted' ? 'Quoted' : item.value === 'in-progress' ? 'Work' : 'Inbox' }}</span></NuxtLink></li></ul></nav>
 
     <div class="min-h-72"><slot :profile="profile" :stats="stats" :pending="pending" :refresh="refresh" :active-jobs="activeJobs" :quoted-jobs="quotedJobs" :in-progress-jobs="inProgressJobs" :recent-messages="recentMessages" /></div>
   </UContainer>

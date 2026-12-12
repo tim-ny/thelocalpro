@@ -7,6 +7,7 @@
         <div class="flex items-center gap-1"><UColorModeButton color="neutral" variant="ghost" /><slot name="header-right" /></div>
       </UContainer>
     </header>
-    <main id="main" class="pb-24 lg:pb-12"><slot /></main>
+    <main id="main" class="pb-4 lg:pb-8"><slot /></main>
+    <AppFooter />
   </div>
 </template>
