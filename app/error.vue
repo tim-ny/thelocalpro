@@ -36,7 +36,7 @@ async function goToLogin() { await clearError({ redirect: '/login' }) }
 <template>
   <UApp>
     <div class="flex min-h-screen flex-col bg-default text-default">
-      <header class="border-b border-default"><UContainer class="flex h-16 items-center justify-between"><AppLogo size="sm" /><UColorModeButton color="neutral" variant="ghost" /></UContainer></header>
+      <header class="border-b border-default"><UContainer class="flex h-16 items-center justify-between"><AppLogo size="sm" /></UContainer></header>
       <UMain class="flex flex-1 items-center"><UContainer class="w-full max-w-3xl px-4 py-14 sm:px-6">
         <UCard class="mx-auto max-w-xl" variant="subtle" :ui="{ body: 'p-6 text-center sm:p-10' }">
           <div class="mx-auto flex size-12 items-center justify-center rounded-md bg-primary/10 text-primary"><UIcon :name="content.icon" class="size-6" aria-hidden="true" /></div>

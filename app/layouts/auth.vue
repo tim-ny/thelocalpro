@@ -14,7 +14,6 @@
       <UContainer class="flex h-16 items-center justify-between gap-4">
         <AppLogo size="sm" />
         <div class="flex items-center gap-1">
-          <UColorModeButton color="neutral" variant="ghost" />
           <UButton
             to="/"
             label="Back home"
