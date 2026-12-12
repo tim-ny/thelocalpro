@@ -1,0 +1,94 @@
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
+import { and, eq, isNull } from 'drizzle-orm'
+import { useDb } from '../db'
+import { emailVerificationTokens, phoneVerificationChallenges, users } from '../db/schema'
+import { sendMail } from './mail'
+import { sendSms } from './sms'
+
+export const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000
+export const PHONE_VERIFICATION_TTL_MS = 10 * 60 * 1000
+export const PHONE_VERIFICATION_MAX_ATTEMPTS = 5
+
+export function sha256(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex')
+}
+
+function verificationSecret(): string {
+  const secret = process.env.NUXT_APP_SECRET
+  if (secret) return secret
+  if (process.env.NODE_ENV === 'production') throw new Error('NUXT_APP_SECRET is required for verification')
+  return 'localpro-development-verification-secret'
+}
+
+export function hashVerificationCode(phone: string, code: string): string {
+  return createHmac('sha256', verificationSecret()).update(`${phone}:${code}`, 'utf8').digest('hex')
+}
+
+export function safeEqualHex(a: string, b: string): boolean {
+  try {
+    const aBuffer = Buffer.from(a, 'hex')
+    const bBuffer = Buffer.from(b, 'hex')
+    if (aBuffer.length === 0 || aBuffer.length !== bBuffer.length) return false
+    return timingSafeEqual(aBuffer, bBuffer)
+  }
+  catch { return false }
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase()
+}
+
+function siteUrl(): string {
+  return (process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[char]!)
+}
+
+export async function createEmailVerification(user: { id: string; email: string; name?: string | null }) {
+  const db = useDb()
+  const token = randomBytes(32).toString('base64url')
+  const tokenHash = sha256(token)
+  const expiresAt = new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS)
+  const verificationUrl = `${siteUrl()}/verify-email?token=${encodeURIComponent(token)}`
+  const firstName = user.name?.split(' ')[0] || 'there'
+
+  // Invalidate older unconsumed links + insert a fresh one.
+  await db
+    .delete(emailVerificationTokens)
+    .where(and(eq(emailVerificationTokens.userId, user.id), isNull(emailVerificationTokens.consumedAt)))
+
+  await db.insert(emailVerificationTokens).values({ userId: user.id, tokenHash, expiresAt })
+
+  const text = `Hi ${firstName},\n\nVerify your email for TheLocalPro:\n${verificationUrl}\n\nThis link expires in 24 hours. If you didn't create an account, ignore this email.`
+  const html = `<p>Hi ${escapeHtml(firstName)},</p><p>Verify your email for TheLocalPro:</p><p><a href="${escapeHtml(verificationUrl)}">Verify email</a></p><p>This link expires in 24 hours. If you didn't create an account, ignore this email.</p>`
+
+  const result = await sendMail({ to: user.email, subject: 'Verify your TheLocalPro email', text, html })
+  return { ...result, expiresAt }
+}
+
+export async function createPhoneVerification(user: { id: string; phone?: string | null; name?: string | null }) {
+  if (!user.phone?.trim()) throw new Error('Phone number is required for phone verification')
+
+  const db = useDb()
+  const phone = user.phone.trim()
+  const code = randomInt(0, 1_000_000).toString().padStart(6, '0')
+  const codeHash = hashVerificationCode(phone, code)
+  const expiresAt = new Date(Date.now() + PHONE_VERIFICATION_TTL_MS)
+
+  await db
+    .delete(phoneVerificationChallenges)
+    .where(and(eq(phoneVerificationChallenges.userId, user.id), isNull(phoneVerificationChallenges.consumedAt)))
+
+  await db.insert(phoneVerificationChallenges).values({ userId: user.id, phone, codeHash, expiresAt })
+
+  const result = await sendSms(phone, `TheLocalPro verification code: ${code}. Expires in 10 minutes.`)
+  return { ...result, expiresAt }
+}
+
+export async function findUserById(id: string) {
+  const db = useDb()
+  const rows = await db.select().from(users).where(eq(users.id, id)).limit(1)
+  return rows[0]
+}

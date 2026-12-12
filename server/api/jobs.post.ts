@@ -1,0 +1,62 @@
+import { eq } from 'drizzle-orm'
+import { useDb } from '../db'
+import { jobs, users } from '../db/schema'
+import { createJobSchema } from '../../shared/schemas/job'
+import { enforceRateLimit } from '../utils/rate-limit'
+
+export default defineEventHandler(async (event) => {
+  const session = await requireUserSession(event)
+  const customerId = session.user.id
+
+  if (session.user.role !== 'customer') throw createError({ statusCode: 403, statusMessage: 'Customer account required.' })
+
+  await enforceRateLimit(event, 'create-job', customerId, 30, 60 * 60)
+
+  const parsed = createJobSchema.safeParse(await readBody(event))
+  if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Please check your job details.', data: { issues: parsed.error.issues.map(issue => ({ path: issue.path, message: issue.message })) } })
+
+  const db = useDb()
+  const [customer] = await db.select({ emailVerifiedAt: users.emailVerifiedAt, phoneVerifiedAt: users.phoneVerifiedAt }).from(users).where(eq(users.id, customerId)).limit(1)
+  if (!customer) throw createError({ statusCode: 404, statusMessage: 'Account not found.' })
+
+  if (!customer.emailVerifiedAt || !customer.phoneVerifiedAt) {
+    throw createError({
+      statusCode: 428,
+      statusMessage: 'Verify email + phone before posting a job.',
+      data: { emailVerified: customer.emailVerifiedAt !== null, phoneVerified: customer.phoneVerifiedAt !== null },
+    })
+  }
+
+  let inserted: typeof jobs.$inferSelect | undefined
+  try {
+    const rows = await db
+      .insert(jobs)
+      .values({
+        customerId,
+        title: parsed.data.title,
+        categorySlug: parsed.data.categorySlug?.trim() || null,
+        description: parsed.data.description,
+        location: parsed.data.location,
+        budgetMinCents: parsed.data.budgetMinCents ?? null,
+        budgetMaxCents: parsed.data.budgetMaxCents ?? null,
+        preferredTiming: parsed.data.preferredTiming?.trim() || null,
+        status: 'active',
+      })
+      .returning()
+    inserted = rows[0]
+  }
+  catch (error) {
+    console.error('[jobs] failed to create job', error)
+    throw createError({ statusCode: 500, statusMessage: 'We couldn’t post your job. Please try again.' })
+  }
+
+  if (!inserted) throw createError({ statusCode: 500, statusMessage: 'We couldn’t post your job. Please try again.' })
+
+  return {
+    job: {
+      ...inserted,
+      createdAt: inserted.createdAt.toISOString(),
+      updatedAt: inserted.updatedAt.toISOString(),
+    },
+  }
+})
