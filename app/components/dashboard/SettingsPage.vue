@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DashboardResponse } from '../../../shared/types/dashboard'
 
-type SettingsSection = 'profile' | 'notifications' | 'security' | 'appearance' | 'job-preferences' | 'privacy' | 'help' | 'support' | 'accessibility'
+type SettingsSection = 'profile' | 'notifications' | 'security' | 'appearance' | 'job-preferences' | 'help' | 'support' | 'accessibility'
 
 const route = useRoute()
 const { clear, user } = useUserSession()
@@ -14,7 +14,6 @@ const settingsGroups = [
   { title: 'Account', items: [
     { label: 'Job preferences', value: 'job-preferences', icon: 'i-lucide-sliders-horizontal' },
     { label: 'Security', value: 'security', icon: 'i-lucide-shield-check' },
-    { label: 'Privacy', value: 'privacy', icon: 'i-lucide-lock' },
   ] },
   { title: 'Notifications', items: [
     { label: 'Notifications', value: 'notifications', icon: 'i-lucide-bell' },
@@ -28,7 +27,7 @@ const settingsGroups = [
 
 const section = computed<SettingsSection>(() => String(route.params.section || 'profile') as SettingsSection)
 
-const { data } = await useAsyncData<DashboardResponse>('customer-dashboard', () => $fetch('/api/dashboard'))
+const { data } = useNuxtData<DashboardResponse>('customer-dashboard')
 const profile = computed(() => data.value?.profile)
 const stats = computed(() => data.value?.stats ?? { active: 0, quoted: 0, inProgress: 0, unreadMessages: 0 })
 const displayName = computed(() => profile.value?.name || profile.value?.email || user.value?.email || 'Your account')
@@ -40,7 +39,7 @@ async function logout() { await clear(); await navigateTo('/login') }
 
 <template>
   <UCard>
-    <div class="mb-5"><h2 class="text-xl font-semibold tracking-tight text-highlighted">Settings</h2><p class="mt-1 text-sm text-muted">Profile, account, notifications + support.</p></div>
+    <h2 class="sr-only">Settings</h2>
     <!-- Mobile gets a dedicated grouped settings hub + section layout. -->
     <DashboardMobileSettingsNav :section="String(route.params.section || '')" />
 
@@ -57,8 +56,6 @@ async function logout() { await clear(); await navigateTo('/login') }
         <div v-else-if="section === 'appearance'"><div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Theme</p><p class="text-sm text-muted">Light + dark mode.</p></div><UColorModeButton /></div></div>
 
         <div v-else-if="section === 'job-preferences'" class="space-y-3"><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Location</p><p class="mt-1 text-sm text-muted">{{ profile?.location || 'Add a location when posting a job.' }}</p></div><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Categories + scope</p><p class="mt-1 text-sm text-muted">Choose a category + add photos + scope when posting. Saved category preferences + service-area matching aren’t added yet.</p></div><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Saved pros</p><p class="mt-1 text-sm text-muted">Saved pros persistence isn’t connected yet.</p><UButton to="/saved" label="Open saved pros" size="sm" variant="outline" color="neutral" class="mt-3" /></div><UButton to="/post-job" label="Post a job" /></div>
-
-        <div v-else-if="section === 'privacy'" class="space-y-3"><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Policy + choices</p><p class="mt-1 text-sm text-muted">Review privacy + terms + cookie policy + accessibility.</p><div class="mt-3 flex flex-wrap gap-2"><UButton to="/privacy" label="Privacy" size="sm" variant="outline" color="neutral" /><UButton to="/terms" label="Terms" size="sm" variant="outline" color="neutral" /><UButton to="/cookies" label="Cookies" size="sm" variant="outline" color="neutral" /></div></div><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Account data + safety</p><p class="mt-1 text-sm text-muted">Request support for access, correction, export + deletion. PWA caches aren’t shared across accounts.</p><UButton to="/support" label="Privacy request" size="sm" variant="outline" color="neutral" class="mt-3" /></div></div>
 
         <div v-else-if="section === 'help'" class="space-y-3"><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Help Center</p><p class="mt-1 text-sm text-muted">Guides for finding pros, posting jobs, quotes, scheduling, payments + verification.</p><UButton to="/help" label="Open help" size="sm" variant="outline" color="neutral" class="mt-3" /></div><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">FAQ + troubleshooting</p><p class="mt-1 text-sm text-muted">Account verification, inbox, responsive + PWA install, payments + disputes.</p><UButton to="/support" label="Support Center" size="sm" variant="outline" color="neutral" class="mt-3" /></div></div>
 

@@ -4,12 +4,16 @@ export interface DashboardJob {
   id: string
   title: string
   categorySlug: string | null
+  description: string
   location: string | null
   budgetMinCents: number | null
   budgetMaxCents: number | null
+  preferredTiming: string | null
   status: DashboardJobStatus
   createdAt: string
   updatedAt: string
+  // Demo-only extras used by the customer job cards.
+  matchedPros?: number
 }
 
 export interface DashboardMessage {

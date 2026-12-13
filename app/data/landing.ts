@@ -545,19 +545,6 @@ export const footerColumns = [
     ],
   },
   {
-    title: 'Popular Categories',
-    links: [
-      { label: 'Plumbing', to: '/categories/plumbing' },
-      { label: 'Electrical', to: '/categories/electrical' },
-      { label: 'HVAC', to: '/categories/hvac' },
-      { label: 'Landscaping', to: '/categories/landscaping' },
-      { label: 'Painting', to: '/categories/painting' },
-      { label: 'Roofing', to: '/categories/roofing' },
-      { label: 'Cleaning', to: '/categories/cleaning' },
-      { label: 'Kitchen & Bath', to: '/categories/kitchen-bath' },
-    ],
-  },
-  {
     title: 'For Pros',
     links: [
       { label: 'Join as a Pro', to: '/for-pros' },

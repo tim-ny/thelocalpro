@@ -9,7 +9,6 @@ const settingsGroups = [
   { title: 'Account', items: [
     { label: 'Job preferences', value: 'job-preferences', icon: 'i-lucide-sliders-horizontal' },
     { label: 'Security', value: 'security', icon: 'i-lucide-shield-check' },
-    { label: 'Privacy', value: 'privacy', icon: 'i-lucide-lock' },
   ] },
   { title: 'Notifications', items: [
     { label: 'Notifications', value: 'notifications', icon: 'i-lucide-bell' },

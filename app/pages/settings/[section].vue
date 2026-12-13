@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const knownSections = ['profile', 'notifications', 'security', 'appearance', 'job-preferences', 'privacy', 'help', 'support', 'accessibility']
+const knownSections = ['profile', 'notifications', 'security', 'appearance', 'job-preferences', 'help', 'support', 'accessibility']
 
 definePageMeta({
   layout: 'dashboard',

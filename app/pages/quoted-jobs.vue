@@ -5,6 +5,6 @@ useSeoMeta({ title: 'Quoted jobs', robots: 'noindex, follow' })
 
 <template>
   <DashboardShell v-slot="{ quotedJobs, pending }" active-tab="quoted">
-    <DashboardJobList title="Quoted jobs" description="Jobs with proposals + quote comparisons." :jobs="quotedJobs" :pending="pending" empty-description="When pros respond, compare scope + price + warranty + timeline + verification." empty-icon="i-lucide-badge-dollar-sign" />
+    <DashboardJobList title="Quoted jobs" :jobs="quotedJobs" :pending="pending" empty-description="When pros respond, compare scope + price + warranty + timeline + verification." empty-icon="i-lucide-badge-dollar-sign" />
   </DashboardShell>
 </template>

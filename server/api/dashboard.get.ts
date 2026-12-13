@@ -9,9 +9,11 @@ function serializeJob(job: {
   id: string
   title: string
   categorySlug: string | null
+  description: string
   location: string | null
   budgetMinCents: number | null
   budgetMaxCents: number | null
+  preferredTiming: string | null
   status: DashboardJob['status']
   createdAt: Date
   updatedAt: Date
@@ -32,9 +34,11 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
     id: jobs.id,
     title: jobs.title,
     categorySlug: jobs.categorySlug,
+    description: jobs.description,
     location: jobs.location,
     budgetMinCents: jobs.budgetMinCents,
     budgetMaxCents: jobs.budgetMaxCents,
+    preferredTiming: jobs.preferredTiming,
     status: jobs.status,
     createdAt: jobs.createdAt,
     updatedAt: jobs.updatedAt,
