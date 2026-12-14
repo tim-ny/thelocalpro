@@ -39,13 +39,33 @@ const timingLabels: Record<string, string> = {
 
 const statusMeta: Record<
   DashboardJob['status'],
-  { label: string; tone: string }
+  { label: string; tone: string; pill: string }
 > = {
-  active: { label: 'Live', tone: 'text-success' },
-  quoted: { label: 'Quoted', tone: 'text-info' },
-  in_progress: { label: 'In progress', tone: 'text-warning' },
-  completed: { label: 'Completed', tone: 'text-success' },
-  cancelled: { label: 'Cancelled', tone: 'text-muted' },
+  active: {
+    label: 'Live',
+    tone: 'text-success',
+    pill: 'bg-success/10 text-success ring-success/20',
+  },
+  quoted: {
+    label: 'Quoted',
+    tone: 'text-info',
+    pill: 'bg-info/10 text-info ring-info/20',
+  },
+  in_progress: {
+    label: 'In progress',
+    tone: 'text-warning',
+    pill: 'bg-warning/10 text-warning ring-warning/20',
+  },
+  completed: {
+    label: 'Completed',
+    tone: 'text-success',
+    pill: 'bg-success/10 text-success ring-success/20',
+  },
+  cancelled: {
+    label: 'Cancelled',
+    tone: 'text-muted',
+    pill: 'bg-muted text-muted ring-default',
+  },
 }
 
 function statusFor(job: DashboardJob) {
@@ -120,13 +140,13 @@ function postedLabel(value: string): string {
           <div
             class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2"
           >
-            <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
               <p
-                class="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-highlighted"
+                class="inline-flex min-w-0 items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-primary/15"
               >
                 <UIcon
                   name="i-lucide-map-pin"
-                  class="size-4 shrink-0 text-primary"
+                  class="size-3.5 shrink-0"
                   aria-hidden="true"
                 />
                 <span class="truncate">{{
@@ -135,12 +155,11 @@ function postedLabel(value: string): string {
               </p>
               <p
                 v-if="categoryName(job.categorySlug)"
-                class="inline-flex items-center gap-1 text-xs text-muted"
+                class="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2 py-1 text-xs text-muted ring-1 ring-inset ring-default"
               >
-                <span aria-hidden="true">·</span>
                 <UIcon
                   :name="categoryIcon(job.categorySlug)"
-                  class="size-3.5 shrink-0"
+                  class="size-3.5 shrink-0 text-primary/80"
                   aria-hidden="true"
                 />
                 <span>{{ categoryName(job.categorySlug) }}</span>
@@ -149,8 +168,8 @@ function postedLabel(value: string): string {
 
             <div class="flex shrink-0 items-center gap-2">
               <span
-                class="inline-flex items-center gap-1.5 text-xs font-medium"
-                :class="statusFor(job).tone"
+                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset"
+                :class="statusFor(job).pill"
               >
                 <span
                   class="size-1.5 rounded-full bg-current"
@@ -159,11 +178,11 @@ function postedLabel(value: string): string {
                 {{ statusFor(job).label }}
               </span>
               <span
-                class="inline-flex items-center gap-1.5 rounded-full border border-default bg-elevated px-2.5 py-0.5 text-xs font-medium text-highlighted"
+                class="inline-flex items-center gap-1.5 rounded-full bg-elevated px-2.5 py-1 text-xs font-medium text-muted ring-1 ring-inset ring-default"
               >
                 <UIcon
                   name="i-lucide-clock"
-                  class="size-3"
+                  class="size-3 text-primary/80"
                   aria-hidden="true"
                 />
                 <span
@@ -188,18 +207,18 @@ function postedLabel(value: string): string {
 
           <ul class="mt-3 flex flex-wrap items-center gap-2 text-xs">
             <li
-              class="inline-flex items-center gap-1.5 rounded-md border border-default bg-elevated px-2 py-1 font-medium text-highlighted"
+              class="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 font-medium text-primary ring-1 ring-inset ring-primary/15"
             >
               <UIcon
                 name="i-lucide-badge-dollar-sign"
-                class="size-3.5 text-primary"
+                class="size-3.5"
                 aria-hidden="true"
               />
               <span>{{ budget(job) }}</span>
             </li>
             <li
               v-if="timingLabel(job.preferredTiming)"
-              class="inline-flex items-center gap-1.5 rounded-md border border-default px-2 py-1 text-muted"
+              class="inline-flex items-center gap-1.5 rounded-md bg-warning/10 px-2 py-1 text-warning ring-1 ring-inset ring-warning/15"
             >
               <UIcon
                 name="i-lucide-calendar-clock"
@@ -210,7 +229,7 @@ function postedLabel(value: string): string {
             </li>
             <li
               v-if="job.matchedPros !== undefined"
-              class="inline-flex items-center gap-1.5 rounded-md border border-default px-2 py-1 text-muted"
+              class="inline-flex items-center gap-1.5 rounded-md bg-info/10 px-2 py-1 text-info ring-1 ring-inset ring-info/15"
             >
               <UIcon
                 name="i-lucide-users"
