@@ -53,16 +53,17 @@ const trustPoints = heroContent.trustPoints.slice(0, 4)
 
         <div class="relative">
           <div class="overflow-hidden rounded-2xl border border-default bg-muted/20 shadow-sm">
-            <img
+            <NuxtImg
               :src="heroContent.image"
               :alt="heroContent.imageAlt"
               width="1400"
               height="1100"
+              sizes="sm:100vw lg:50vw"
               class="aspect-[4/3] w-full object-cover sm:aspect-[5/4] lg:aspect-[4/3]"
               loading="eager"
               fetchpriority="high"
-              decoding="async"
-            >
+              preload
+            />
           </div>
           <div class="mt-4 grid grid-cols-3 gap-3 sm:absolute sm:-bottom-5 sm:left-4 sm:right-4 sm:mt-0">
             <div class="rounded-xl border border-default bg-default/95 p-3 shadow-sm backdrop-blur sm:p-4">
