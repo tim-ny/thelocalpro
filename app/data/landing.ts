@@ -18,8 +18,8 @@ export const heroContent = {
   primaryCta: { label: 'Find a Pro', to: '/find-pros', icon: 'i-lucide-search' },
   secondaryCta: { label: 'Post a Job', to: '/post-job', icon: 'i-lucide-file-text' },
   proCta: { label: 'Join as a Pro', to: '/for-pros' },
-  image: '/images/hero-home.svg',
-  imageAlt: 'A calm modern home with simple roof, windows, entrance + garden',
+  image: unsplashUrl('1600607687939-ce8a6c25118c', 1400, 1100),
+  imageAlt: 'Bright modern home interior with natural light',
   trustPoints: [
     { icon: 'i-lucide-badge-check', label: 'Licenses & insurance checked' },
     { icon: 'i-lucide-shield-check', label: 'Background-checked pros' },
