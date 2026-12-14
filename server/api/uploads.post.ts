@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
       name: (file.filename || 'attachment').slice(0, 255),
       url: `/uploads/jobs/${filename}`,
       mimeType,
-      sizeBytes: file.data.length,
+      size: file.data.length,
     })
   }
 

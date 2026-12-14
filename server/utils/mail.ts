@@ -1,3 +1,5 @@
+import nodemailer from 'nodemailer'
+
 export interface MailPayload {
   to: string
   subject: string
@@ -5,10 +7,34 @@ export interface MailPayload {
   html?: string
 }
 
-export type MailResult = { delivered: boolean; transport: 'console' | 'resend' }
+export type MailResult = { delivered: boolean; transport: 'console' | 'smtp' }
+
+let transporter: ReturnType<typeof nodemailer.createTransport> | null = null
+
+function getTransporter() {
+  if (transporter) return transporter
+
+  const host = process.env.SMTP_HOST
+  const port = Number(process.env.SMTP_PORT || 587)
+  const user = process.env.SMTP_USER
+  const pass = process.env.SMTP_PASS
+
+  if (!host || !user || !pass) {
+    throw new Error('SMTP requires SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASS')
+  }
+
+  transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+  })
+
+  return transporter
+}
 
 export async function sendMail(payload: MailPayload): Promise<MailResult> {
-  const provider = process.env.MAIL_PROVIDER || (process.env.NODE_ENV === 'production' ? 'resend' : 'console')
+  const provider = process.env.MAIL_PROVIDER || (process.env.NODE_ENV === 'production' ? 'smtp' : 'console')
 
   if (provider === 'console') {
     if (process.env.NODE_ENV !== 'production') {
@@ -17,37 +43,20 @@ export async function sendMail(payload: MailPayload): Promise<MailResult> {
     return { delivered: false, transport: 'console' }
   }
 
-  if (provider !== 'resend') {
+  if (provider !== 'smtp') {
     throw new Error(`Unsupported MAIL_PROVIDER: ${provider}`)
   }
 
-  const apiKey = process.env.RESEND_API_KEY
-  const from = process.env.MAIL_FROM
+  const from = process.env.MAIL_FROM || process.env.SMTP_USER
+  if (!from) throw new Error('SMTP requires MAIL_FROM or SMTP_USER')
 
-  if (!apiKey || !from) {
-    throw new Error('MAIL_PROVIDER=resend requires RESEND_API_KEY + MAIL_FROM')
-  }
-
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from,
-      to: payload.to,
-      subject: payload.subject,
-      text: payload.text,
-      html: payload.html,
-    }),
+  await getTransporter().sendMail({
+    from,
+    to: payload.to,
+    subject: payload.subject,
+    text: payload.text,
+    html: payload.html,
   })
 
-  if (!response.ok) {
-    const details = await response.text().catch(() => '')
-    // Keep provider responses out of user-facing errors; logs can be scrubbed + retained server-side.
-    throw new Error(`Resend request failed (${response.status}): ${details.slice(0, 500)}`)
-  }
-
-  return { delivered: true, transport: 'resend' }
+  return { delivered: true, transport: 'smtp' }
 }

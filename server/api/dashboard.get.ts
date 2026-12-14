@@ -2,17 +2,18 @@ import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { useDb } from '../db'
 import { jobAttachments, jobs, messages, users } from '../db/schema'
 import type { DashboardJob, DashboardResponse } from '../../shared/types/dashboard'
+import { asUserId } from '../utils/verification'
 
 const relevantStatuses = ['active', 'quoted', 'in_progress'] as const
 
 type JobRow = {
-  id: string
+  id: number
   title: string
-  categorySlug: string | null
+  category: string | null
   description: string
   location: string | null
-  budgetMinCents: number | null
-  budgetMaxCents: number | null
+  budgetMin: number | null
+  budgetMax: number | null
   preferredTiming: string | null
   status: DashboardJob['status']
   createdAt: Date
@@ -30,24 +31,23 @@ function serializeJob(job: JobRow, attachments: DashboardJob['attachments'] = []
 
 export default defineEventHandler(async (event): Promise<DashboardResponse> => {
   const session = await requireUserSession(event)
-  const customerId = session.user.id
+  const userId = asUserId(session.user.id)
   const db = useDb()
 
   const jobSelection = {
     id: jobs.id,
     title: jobs.title,
-    categorySlug: jobs.categorySlug,
+    category: jobs.category,
     description: jobs.description,
     location: jobs.location,
-    budgetMinCents: jobs.budgetMinCents,
-    budgetMaxCents: jobs.budgetMaxCents,
+    budgetMin: jobs.budgetMin,
+    budgetMax: jobs.budgetMax,
     preferredTiming: jobs.preferredTiming,
     status: jobs.status,
     createdAt: jobs.createdAt,
     updatedAt: jobs.updatedAt,
   }
 
-  // Independent reads run concurrently; job/message lists are capped + indexed.
   const [profileRows, relevantJobs, recentMessages, unreadRows] = await Promise.all([
     db
       .select({
@@ -56,7 +56,7 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
         name: users.name,
         phone: users.phone,
         location: users.location,
-        avatarUrl: users.avatarUrl,
+        avatar: users.avatar,
         role: users.role,
         emailVerifiedAt: users.emailVerifiedAt,
         phoneVerifiedAt: users.phoneVerifiedAt,
@@ -64,13 +64,13 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
         createdAt: users.createdAt,
       })
       .from(users)
-      .where(eq(users.id, customerId))
+      .where(eq(users.id, userId))
       .limit(1),
 
     db
       .select(jobSelection)
       .from(jobs)
-      .where(and(eq(jobs.customerId, customerId), inArray(jobs.status, [...relevantStatuses])))
+      .where(and(eq(jobs.userId, userId), inArray(jobs.status, [...relevantStatuses])))
       .orderBy(desc(jobs.updatedAt))
       .limit(50),
 
@@ -85,14 +85,14 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
         createdAt: messages.createdAt,
       })
       .from(messages)
-      .where(or(eq(messages.senderId, customerId), eq(messages.recipientId, customerId)))
+      .where(or(eq(messages.senderId, userId), eq(messages.recipientId, userId)))
       .orderBy(desc(messages.createdAt))
       .limit(10),
 
     db
       .select({ count: sql<number>`count(*)::int`.as('count') })
       .from(messages)
-      .where(and(eq(messages.recipientId, customerId), isNull(messages.readAt))),
+      .where(and(eq(messages.recipientId, userId), isNull(messages.readAt))),
   ])
 
   const profileRow = profileRows[0]
@@ -107,23 +107,23 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
           name: jobAttachments.name,
           url: jobAttachments.url,
           mimeType: jobAttachments.mimeType,
-          sizeBytes: jobAttachments.sizeBytes,
+          size: jobAttachments.size,
         })
         .from(jobAttachments)
         .where(inArray(jobAttachments.jobId, jobIds))
         .orderBy(desc(jobAttachments.createdAt))
     : []
 
-  const attachmentsByJob = new Map<string, NonNullable<DashboardJob['attachments']>>()
+  const attachmentsByJob = new Map<number, NonNullable<DashboardJob['attachments']>>()
   for (const attachment of attachmentRows) {
     const list = attachmentsByJob.get(attachment.jobId) ?? []
     list.push(attachment)
     attachmentsByJob.set(attachment.jobId, list)
   }
 
-  const activeJobs = relevantJobs.filter(job => job.status === 'active').map((job) => serializeJob(job, attachmentsByJob.get(job.id) ?? []))
-  const quotedJobs = relevantJobs.filter(job => job.status === 'quoted').map((job) => serializeJob(job, attachmentsByJob.get(job.id) ?? []))
-  const inProgressJobs = relevantJobs.filter(job => job.status === 'in_progress').map((job) => serializeJob(job, attachmentsByJob.get(job.id) ?? []))
+  const activeJobs = relevantJobs.filter((job) => job.status === 'active').map((job) => serializeJob(job, attachmentsByJob.get(job.id) ?? []))
+  const quotedJobs = relevantJobs.filter((job) => job.status === 'quoted').map((job) => serializeJob(job, attachmentsByJob.get(job.id) ?? []))
+  const inProgressJobs = relevantJobs.filter((job) => job.status === 'in_progress').map((job) => serializeJob(job, attachmentsByJob.get(job.id) ?? []))
 
   return {
     profile: {
@@ -132,7 +132,7 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
       name: profileRow.name,
       phone: profileRow.phone,
       location: profileRow.location,
-      avatarUrl: profileRow.avatarUrl,
+      avatar: profileRow.avatar,
       role: profileRow.role,
       emailVerified: profileRow.emailVerifiedAt !== null,
       phoneVerified: profileRow.phoneVerifiedAt !== null,
@@ -142,7 +142,7 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
     activeJobs,
     quotedJobs,
     inProgressJobs,
-    recentMessages: recentMessages.map(message => ({
+    recentMessages: recentMessages.map((message) => ({
       ...message,
       readAt: message.readAt?.toISOString() ?? null,
       createdAt: message.createdAt.toISOString(),

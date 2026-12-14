@@ -37,26 +37,26 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: 'We couldn’t sign you in. Please try again.' })
   }
 
-  const passwordHash = user?.passwordHash
+  const password = user?.password
   let passwordValid: boolean
 
   try {
-    passwordValid = await verifyPassword(passwordHash ?? (await getDummyPasswordHash()), input.password)
+    passwordValid = await verifyPassword(password ?? (await getDummyPasswordHash()), input.password)
   }
   catch {
     passwordValid = false
   }
 
-  if (!user || !passwordHash || !passwordValid) {
+  if (!user || !password || !passwordValid) {
     throw createError({ statusCode: 401, statusMessage: 'Invalid email or password.' })
   }
 
   // Transparently upgrade password hashes when scrypt parameters are strengthened.
-  if (passwordNeedsReHash(passwordHash)) {
+  if (passwordNeedsReHash(password)) {
     try {
       await db
         .update(users)
-        .set({ passwordHash: await hashPassword(input.password) })
+        .set({ password: await hashPassword(input.password) })
         .where(eq(users.id, user.id))
     }
     catch (error) {
@@ -66,11 +66,11 @@ export default defineEventHandler(async (event) => {
   }
 
   const sessionUser = {
-    id: user.id,
+    id: String(user.id),
     email: user.email,
     name: user.name,
     role: user.role,
-    avatarUrl: user.avatarUrl,
+    avatar: user.avatar,
   }
 
   const maxAge = input.remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24 * 7

@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { useDb } from '../../db'
-import { emailVerificationTokens, users } from '../../db/schema'
+import { users, verificationCodes } from '../../db/schema'
 import { checkRateLimit, clientIp, rateLimitKey } from '../../utils/rate-limit'
 import { sha256 } from '../../utils/verification'
 
@@ -17,19 +17,20 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const now = new Date()
-  const tokenHash = sha256(parsed.data.token)
+  const codeHash = sha256(parsed.data.token)
 
   const challenges = await db
-    .update(emailVerificationTokens)
-    .set({ consumedAt: now })
+    .update(verificationCodes)
+    .set({ usedAt: now })
     .where(
       and(
-        eq(emailVerificationTokens.tokenHash, tokenHash),
-        isNull(emailVerificationTokens.consumedAt),
-        gt(emailVerificationTokens.expiresAt, now),
+        eq(verificationCodes.channel, 'email'),
+        eq(verificationCodes.codeHash, codeHash),
+        isNull(verificationCodes.usedAt),
+        gt(verificationCodes.expiresAt, now),
       ),
     )
-    .returning({ userId: emailVerificationTokens.userId })
+    .returning({ userId: verificationCodes.userId })
 
   const challenge = challenges[0]
   if (!challenge) throw createError({ statusCode: 410, statusMessage: 'Verification link is invalid or expired.' })

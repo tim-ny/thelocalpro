@@ -5,7 +5,7 @@ definePageMeta({ layout: 'dashboard', middleware: 'auth' })
 useSeoMeta({ title: 'Inbox', description: 'Conversations with verified service providers who’ve quoted on your jobs.', robots: 'noindex, follow' })
 
 const { user } = useUserSession()
-const currentUserId = computed(() => user.value?.id || '')
+const currentUserId = computed(() => Number(user.value?.id || 0))
 const { open: openPostJobModal } = usePostJobModal()
 
 const { data, pending, error, refresh } = await useAsyncData<{ conversations: InboxConversation[] }>('customer-inbox', () => $fetch('/api/inbox'))
@@ -76,13 +76,13 @@ watch(conversations, (list) => {
         <aside :class="mobileThread ? 'hidden lg:block' : 'block'" class="border-default lg:border-r" aria-label="Conversations">
           <div class="p-3"><UInput placeholder="Search conversations" icon="i-lucide-search" disabled aria-label="Search conversations" /></div>
           <ul class="max-h-[32rem] overflow-y-auto overscroll-contain border-t border-default p-2 lg:border-t-0">
-            <li v-for="conversation in conversations" :key="conversation.id"><button type="button" class="mt-1 w-full rounded-md p-3 text-left transition-colors first:mt-0" :class="selectedId === conversation.id ? 'bg-primary/10' : 'bg-transparent'" @click="openConversation(conversation.id)"><div class="flex items-start gap-3"><UAvatar :src="conversation.proAvatarUrl || undefined" :alt="conversation.proName" size="sm" /><div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><p class="truncate text-sm font-semibold text-highlighted">{{ conversation.proName }}</p><UBadge v-if="conversation.unreadCount" color="primary" size="xs">{{ conversation.unreadCount }}</UBadge></div><p class="mt-0.5 truncate text-xs text-muted">{{ conversation.jobTitle }}</p><p class="mt-1 truncate text-xs text-muted">{{ conversation.lastMessageBody || quoteLabel(conversation.quoteStatus) + ' · ' + formatMoney(conversation.quoteAmountCents) }}</p></div></div></button></li>
+            <li v-for="conversation in conversations" :key="conversation.id"><button type="button" class="mt-1 w-full rounded-md p-3 text-left transition-colors first:mt-0" :class="selectedId === conversation.id ? 'bg-primary/10' : 'bg-transparent'" @click="openConversation(conversation.id)"><div class="flex items-start gap-3"><UAvatar :src="conversation.proAvatar || undefined" :alt="conversation.proName" size="sm" /><div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><p class="truncate text-sm font-semibold text-highlighted">{{ conversation.proName }}</p><UBadge v-if="conversation.unreadCount" color="primary" size="xs">{{ conversation.unreadCount }}</UBadge></div><p class="mt-0.5 truncate text-xs text-muted">{{ conversation.jobTitle }}</p><p class="mt-1 truncate text-xs text-muted">{{ conversation.lastMessageBody || quoteLabel(conversation.quoteStatus) + ' · ' + formatMoney(conversation.quoteAmount) }}</p></div></div></button></li>
           </ul>
         </aside>
 
         <!-- Simple thread + composer. -->
         <section v-if="selectedConversation" :class="mobileThread ? 'block' : 'hidden lg:block'" class="flex min-w-0 flex-col" aria-label="Conversation">
-          <header class="flex items-center gap-3 border-b border-default p-4"><UButton class="lg:hidden" icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" aria-label="Back to conversations" @click="mobileThread = false" /><UAvatar :src="selectedConversation.proAvatarUrl || undefined" :alt="selectedConversation.proName" size="sm" /><div class="min-w-0 flex-1"><h2 class="truncate font-semibold text-highlighted">{{ selectedConversation.proName }}</h2><p class="truncate text-xs text-muted">{{ selectedConversation.jobTitle }}</p></div><UBadge color="neutral" variant="subtle">{{ formatMoney(selectedConversation.quoteAmountCents) }}</UBadge></header>
+          <header class="flex items-center gap-3 border-b border-default p-4"><UButton class="lg:hidden" icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" aria-label="Back to conversations" @click="mobileThread = false" /><UAvatar :src="selectedConversation.proAvatar || undefined" :alt="selectedConversation.proName" size="sm" /><div class="min-w-0 flex-1"><h2 class="truncate font-semibold text-highlighted">{{ selectedConversation.proName }}</h2><p class="truncate text-xs text-muted">{{ selectedConversation.jobTitle }}</p></div><UBadge color="neutral" variant="subtle">{{ formatMoney(selectedConversation.quoteAmount) }}</UBadge></header>
 
           <div class="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4" aria-live="polite">
             <div v-if="messagesPending" class="space-y-3"><USkeleton class="h-12 w-2/3" /><USkeleton class="ml-auto h-12 w-1/2" /></div>

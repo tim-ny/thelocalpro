@@ -1,7 +1,12 @@
-export type SmsResult = { delivered: boolean; transport: 'console' | 'twilio' }
+export type SmsResult = { delivered: boolean; transport: 'console' | 'ims' }
+
+interface ImsSmsResponse {
+  success?: boolean
+  message?: string
+}
 
 export async function sendSms(to: string, body: string): Promise<SmsResult> {
-  const provider = process.env.SMS_PROVIDER || (process.env.NODE_ENV === 'production' ? 'twilio' : 'console')
+  const provider = process.env.SMS_PROVIDER || (process.env.NODE_ENV === 'production' ? 'ims' : 'console')
 
   if (provider === 'console') {
     if (process.env.NODE_ENV !== 'production') {
@@ -10,31 +15,38 @@ export async function sendSms(to: string, body: string): Promise<SmsResult> {
     return { delivered: false, transport: 'console' }
   }
 
-  if (provider !== 'twilio') {
+  if (provider !== 'ims') {
     throw new Error(`Unsupported SMS_PROVIDER: ${provider}`)
   }
 
-  const accountSid = process.env.TWILIO_ACCOUNT_SID
-  const authToken = process.env.TWILIO_AUTH_TOKEN
-  const from = process.env.TWILIO_FROM_NUMBER
+  const url = process.env.IMS_SMS_URL || 'https://bulk.ims.co.ke/api/v1//relay/messages'
+  const apiKey = process.env.IMS_SMS_API_KEY
+  const senderId = process.env.IMS_SENDER_ID || 'TheLocalPro'
 
-  if (!accountSid || !authToken || !from) {
-    throw new Error('SMS_PROVIDER=twilio requires TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM_NUMBER')
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`
+    headers['X-API-Key'] = apiKey
   }
 
-  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
+  const response = await fetch(url, {
     method: 'POST',
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: new URLSearchParams({ To: to, From: from, Body: body }),
+    headers,
+    body: JSON.stringify({
+      destination: to,
+      message: body,
+      reference: `otp-${Date.now()}`,
+      name: senderId,
+    }),
   })
 
-  if (!response.ok) {
-    const details = await response.text().catch(() => '')
-    throw new Error(`Twilio request failed (${response.status}): ${details.slice(0, 500)}`)
+  const payload = (await response.json().catch(() => null)) as ImsSmsResponse | null
+  if (!response.ok || !payload?.success) {
+    const detail = payload?.message || `IMS SMS request failed (${response.status})`
+    throw new Error(detail)
   }
 
-  return { delivered: true, transport: 'twilio' }
+  return { delivered: true, transport: 'ims' }
 }

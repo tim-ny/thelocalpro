@@ -3,20 +3,21 @@ import { useDb } from '../db'
 import { jobAttachments, jobs, users } from '../db/schema'
 import { createJobSchema } from '../../shared/schemas/job'
 import { enforceRateLimit } from '../utils/rate-limit'
+import { asUserId } from '../utils/verification'
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
-  const customerId = session.user.id
+  const userId = asUserId(session.user.id)
 
   if (session.user.role !== 'customer') throw createError({ statusCode: 403, statusMessage: 'Customer account required.' })
 
-  await enforceRateLimit(event, 'create-job', customerId, 30, 60 * 60)
+  await enforceRateLimit(event, 'create-job', String(userId), 30, 60 * 60)
 
   const parsed = createJobSchema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Please check your job details.', data: { issues: parsed.error.issues.map(issue => ({ path: issue.path, message: issue.message })) } })
 
   const db = useDb()
-  const [customer] = await db.select({ emailVerifiedAt: users.emailVerifiedAt, phoneVerifiedAt: users.phoneVerifiedAt }).from(users).where(eq(users.id, customerId)).limit(1)
+  const [customer] = await db.select({ emailVerifiedAt: users.emailVerifiedAt, phoneVerifiedAt: users.phoneVerifiedAt }).from(users).where(eq(users.id, userId)).limit(1)
   if (!customer) throw createError({ statusCode: 404, statusMessage: 'Account not found.' })
 
   if (!customer.emailVerifiedAt || !customer.phoneVerifiedAt) {
@@ -37,13 +38,13 @@ export default defineEventHandler(async (event) => {
       const rows = await tx
         .insert(jobs)
         .values({
-          customerId,
+          userId,
           title: parsed.data.title,
-          categorySlug: parsed.data.categorySlug?.trim() || null,
+          category: parsed.data.category?.trim() || null,
           description: parsed.data.description,
           location: parsed.data.location,
-          budgetMinCents: parsed.data.budgetMinCents ?? null,
-          budgetMaxCents: parsed.data.budgetMaxCents ?? null,
+          budgetMin: parsed.data.budgetMin ?? null,
+          budgetMax: parsed.data.budgetMax ?? null,
           preferredTiming: parsed.data.preferredTiming?.trim() || null,
           status: 'active',
         })
@@ -58,7 +59,7 @@ export default defineEventHandler(async (event) => {
             name: file.name,
             url: file.url,
             mimeType: file.mimeType,
-            sizeBytes: file.sizeBytes,
+            size: file.size,
           })),
         )
       }
@@ -80,7 +81,7 @@ export default defineEventHandler(async (event) => {
       updatedAt: inserted.updatedAt.toISOString(),
       attachments: (parsed.data.attachments ?? [])
         .filter((file) => file.url.startsWith('/uploads/jobs/'))
-        .map((file) => ({ id: '', ...file })),
+        .map((file) => ({ id: 0, ...file })),
     },
   }
 })

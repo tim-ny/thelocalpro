@@ -24,8 +24,8 @@ async function resendEmail() {
     message.value = result.alreadyVerified
       ? { title: 'Email already verified', description: 'No new verification email is needed.', color: 'success' }
       : result.dispatched
-        ? { title: 'Verification email sent', description: 'Check your inbox and spam and use the newest link.', color: 'success' }
-        : { title: 'Verification email prepared', description: 'No external email provider is configured. Check local output or configure Resend.', color: 'neutral' }
+        ? { title: 'Verification email sent', description: 'Check your inbox and spam folder for the newest link.', color: 'success' }
+        : { title: 'Verification email prepared', description: 'Email provider is in console mode. Configure SMTP env vars to send real emails.', color: 'neutral' }
   }
   catch (error) { message.value = { title: 'Couldn’t send verification', description: errorMessage(error, 'Please try again later.'), color: 'error' } }
   finally { emailSending.value = false }
@@ -40,7 +40,7 @@ async function sendPhoneCode() {
       ? { title: 'Phone already verified', description: 'No new verification code is needed.', color: 'success' }
       : result.dispatched
         ? { title: 'Verification code sent', description: 'Enter the newest 6-digit code. It expires in 10 minutes.', color: 'success' }
-        : { title: 'Verification code prepared', description: 'No external SMS provider is configured. Check local output or configure Twilio.', color: 'neutral' }
+        : { title: 'Verification code prepared', description: 'SMS provider is in console mode. Configure IMS SMS env vars to send real codes.', color: 'neutral' }
   }
   catch (error) { message.value = { title: 'Couldn’t send code', description: errorMessage(error, 'Please try again later.'), color: 'error' } }
   finally { phoneSending.value = false }

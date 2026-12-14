@@ -2,11 +2,11 @@ import { useDb } from '../../../db'
 import { users } from '../../../db/schema'
 import { eq } from 'drizzle-orm'
 import { clientIp, enforceRateLimit } from '../../../utils/rate-limit'
-import { createEmailVerification } from '../../../utils/verification'
+import { asUserId, createEmailVerification } from '../../../utils/verification'
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
-  const userId = session.user.id
+  const userId = asUserId(session.user.id)
   await enforceRateLimit(event, 'email-resend', `${userId}:${clientIp(event)}`, 3, 60 * 60)
 
   const db = useDb()

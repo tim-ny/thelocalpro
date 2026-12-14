@@ -4,7 +4,7 @@ declare module '#auth-utils' {
     email: string
     name?: string | null
     role: 'customer' | 'pro' | 'admin'
-    avatarUrl?: string | null
+    avatar?: string | null
   }
 
   interface UserSession {

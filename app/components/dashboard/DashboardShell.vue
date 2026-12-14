@@ -50,7 +50,7 @@ async function goTab(value: string | number) {
             <rect width="100%" height="100%" fill="url(#profile-dots)" />
             <rect width="100%" height="100%" fill="url(#profile-wave)" opacity=".55" />
           </svg>
-          <UAvatar :src="profile?.avatarUrl || undefined" :alt="displayName" size="md" class="relative z-10 shadow-sm" />
+          <UAvatar :src="profile?.avatar || undefined" :alt="displayName" size="md" class="relative z-10 shadow-sm" />
         </div>
       </div>
     </UCard>

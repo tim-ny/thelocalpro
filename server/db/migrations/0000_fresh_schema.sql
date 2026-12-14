@@ -1,0 +1,123 @@
+CREATE TYPE "public"."job_status" AS ENUM('active', 'quoted', 'in_progress', 'completed', 'cancelled');--> statement-breakpoint
+CREATE TYPE "public"."quote_status" AS ENUM('pending', 'accepted', 'declined', 'withdrawn');--> statement-breakpoint
+CREATE TYPE "public"."user_role" AS ENUM('customer', 'pro', 'admin');--> statement-breakpoint
+CREATE TYPE "public"."verification_channel" AS ENUM('email', 'phone');--> statement-breakpoint
+CREATE TABLE "auth_rate_limits" (
+	"key" varchar(255) PRIMARY KEY NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"window_started_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "job_attachments" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"job_id" integer NOT NULL,
+	"name" varchar(255) NOT NULL,
+	"url" text NOT NULL,
+	"mime_type" varchar(120) NOT NULL,
+	"size" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "jobs" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"user_id" integer NOT NULL,
+	"title" varchar(180) NOT NULL,
+	"category" varchar(80),
+	"description" text NOT NULL,
+	"location" varchar(255),
+	"budget_min" integer,
+	"budget_max" integer,
+	"preferred_timing" varchar(50),
+	"status" "job_status" DEFAULT 'active' NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "messages" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"job_id" integer,
+	"sender_id" integer NOT NULL,
+	"recipient_id" integer NOT NULL,
+	"body" varchar(5000) NOT NULL,
+	"read_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "quotes" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"job_id" integer NOT NULL,
+	"pro_id" integer NOT NULL,
+	"amount" integer NOT NULL,
+	"status" "quote_status" DEFAULT 'pending' NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "users" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"email" varchar(320) NOT NULL,
+	"name" varchar(255),
+	"role" "user_role" DEFAULT 'customer' NOT NULL,
+	"avatar" text,
+	"password" text,
+	"phone" varchar(50),
+	"location" varchar(255),
+	"email_verified_at" timestamp with time zone,
+	"phone_verified_at" timestamp with time zone,
+	"terms_accepted_at" timestamp with time zone,
+	"marketing_opt_in" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "users_email_unique" UNIQUE("email")
+);
+--> statement-breakpoint
+CREATE TABLE "verification_codes" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"user_id" integer NOT NULL,
+	"channel" "verification_channel" NOT NULL,
+	"target" varchar(320) NOT NULL,
+	"code_hash" varchar(64) NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"used_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "job_attachments" ADD CONSTRAINT "job_attachments_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "messages" ADD CONSTRAINT "messages_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "messages" ADD CONSTRAINT "messages_sender_id_users_id_fk" FOREIGN KEY ("sender_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "messages" ADD CONSTRAINT "messages_recipient_id_users_id_fk" FOREIGN KEY ("recipient_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "quotes" ADD CONSTRAINT "quotes_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "quotes" ADD CONSTRAINT "quotes_pro_id_users_id_fk" FOREIGN KEY ("pro_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "verification_codes" ADD CONSTRAINT "verification_codes_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "auth_rate_limits_expires_at_index" ON "auth_rate_limits" USING btree ("expires_at");--> statement-breakpoint
+CREATE INDEX "auth_rate_limits_updated_at_index" ON "auth_rate_limits" USING btree ("updated_at");--> statement-breakpoint
+CREATE INDEX "job_attachments_job_id_created_at_index" ON "job_attachments" USING btree ("job_id","created_at");--> statement-breakpoint
+CREATE INDEX "job_attachments_created_at_index" ON "job_attachments" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "jobs_user_id_status_created_at_index" ON "jobs" USING btree ("user_id","status","created_at");--> statement-breakpoint
+CREATE INDEX "jobs_user_id_updated_at_index" ON "jobs" USING btree ("user_id","updated_at");--> statement-breakpoint
+CREATE INDEX "jobs_status_created_at_index" ON "jobs" USING btree ("status","created_at");--> statement-breakpoint
+CREATE INDEX "jobs_category_status_index" ON "jobs" USING btree ("category","status");--> statement-breakpoint
+CREATE INDEX "jobs_created_at_index" ON "jobs" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "messages_recipient_id_read_at_created_at_index" ON "messages" USING btree ("recipient_id","read_at","created_at");--> statement-breakpoint
+CREATE INDEX "messages_sender_id_created_at_index" ON "messages" USING btree ("sender_id","created_at");--> statement-breakpoint
+CREATE INDEX "messages_recipient_id_created_at_index" ON "messages" USING btree ("recipient_id","created_at");--> statement-breakpoint
+CREATE INDEX "messages_job_id_created_at_index" ON "messages" USING btree ("job_id","created_at");--> statement-breakpoint
+CREATE INDEX "messages_created_at_index" ON "messages" USING btree ("created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "quotes_job_id_pro_id_unique" ON "quotes" USING btree ("job_id","pro_id");--> statement-breakpoint
+CREATE INDEX "quotes_job_id_status_created_at_index" ON "quotes" USING btree ("job_id","status","created_at");--> statement-breakpoint
+CREATE INDEX "quotes_pro_id_created_at_index" ON "quotes" USING btree ("pro_id","created_at");--> statement-breakpoint
+CREATE INDEX "quotes_status_created_at_index" ON "quotes" USING btree ("status","created_at");--> statement-breakpoint
+CREATE INDEX "users_role_created_at_index" ON "users" USING btree ("role","created_at");--> statement-breakpoint
+CREATE INDEX "users_email_verified_at_index" ON "users" USING btree ("email_verified_at");--> statement-breakpoint
+CREATE INDEX "users_phone_verified_at_index" ON "users" USING btree ("phone_verified_at");--> statement-breakpoint
+CREATE INDEX "users_created_at_index" ON "users" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "verification_codes_user_id_channel_used_at_index" ON "verification_codes" USING btree ("user_id","channel","used_at");--> statement-breakpoint
+CREATE INDEX "verification_codes_channel_target_used_at_index" ON "verification_codes" USING btree ("channel","target","used_at");--> statement-breakpoint
+CREATE INDEX "verification_codes_code_hash_index" ON "verification_codes" USING btree ("code_hash");--> statement-breakpoint
+CREATE INDEX "verification_codes_expires_at_index" ON "verification_codes" USING btree ("expires_at");--> statement-breakpoint
+CREATE INDEX "verification_codes_created_at_index" ON "verification_codes" USING btree ("created_at");

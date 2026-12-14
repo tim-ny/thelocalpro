@@ -2,11 +2,11 @@ import { eq } from 'drizzle-orm'
 import { useDb } from '../../../db'
 import { users } from '../../../db/schema'
 import { clientIp, enforceRateLimit } from '../../../utils/rate-limit'
-import { createPhoneVerification } from '../../../utils/verification'
+import { asUserId, createPhoneVerification } from '../../../utils/verification'
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
-  const userId = session.user.id
+  const userId = asUserId(session.user.id)
   await enforceRateLimit(event, 'phone-send-code', `${userId}:${clientIp(event)}`, 5, 60 * 60)
 
   const db = useDb()

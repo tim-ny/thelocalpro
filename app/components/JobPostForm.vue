@@ -135,7 +135,7 @@ async function uploadSelectedFiles() {
   const body = new FormData()
   for (const file of selectedFiles.value) body.append('files', file)
 
-  const result = await $fetch<{ files: Array<{ name: string; url: string; mimeType: string; sizeBytes: number }> }>('/api/uploads', {
+  const result = await $fetch<{ files: Array<{ name: string; url: string; mimeType: string; size: number }> }>('/api/uploads', {
     method: 'POST',
     body,
   })
@@ -188,11 +188,11 @@ async function onSubmit(event: FormSubmitEvent<JobState>) {
       method: 'POST',
       body: {
         title: formState.title.trim(),
-        categorySlug: formState.category,
+        category: formState.category,
         description: formState.description.trim(),
         location: formState.location.trim(),
-        budgetMinCents: dollarsToCents(formState.budgetMin),
-        budgetMaxCents: dollarsToCents(formState.budgetMax),
+        budgetMin: dollarsToCents(formState.budgetMin),
+        budgetMax: dollarsToCents(formState.budgetMax),
         preferredTiming: formState.preferredTiming || undefined,
         attachments,
       },

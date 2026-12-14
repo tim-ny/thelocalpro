@@ -1,1 +1,0 @@
-ALTER TABLE "jobs" ADD COLUMN "preferred_timing" varchar(50);

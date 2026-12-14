@@ -94,11 +94,11 @@ function formatMoney(cents: number | null): string {
   return cents === null ? '' : `$${(cents / 100).toFixed(0)}`
 }
 function budget(job: DashboardJob): string {
-  if (job.budgetMinCents === null && job.budgetMaxCents === null)
+  if (job.budgetMin === null && job.budgetMax === null)
     return 'Flexible'
-  if (job.budgetMinCents !== null && job.budgetMaxCents !== null)
-    return `${formatMoney(job.budgetMinCents)}–${formatMoney(job.budgetMaxCents)}`
-  return formatMoney(job.budgetMinCents ?? job.budgetMaxCents) || 'Flexible'
+  if (job.budgetMin !== null && job.budgetMax !== null)
+    return `${formatMoney(job.budgetMin)}–${formatMoney(job.budgetMax)}`
+  return formatMoney(job.budgetMin ?? job.budgetMax) || 'Flexible'
 }
 function postedLabel(value: string): string {
   return timeAgo(value)
@@ -147,15 +147,15 @@ function postedLabel(value: string): string {
                 }}</span>
               </p>
               <p
-                v-if="categoryName(job.categorySlug)"
+                v-if="categoryName(job.category)"
                 class="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2 py-1 text-xs text-muted ring-1 ring-inset ring-default"
               >
                 <UIcon
-                  :name="categoryIcon(job.categorySlug)"
+                  :name="categoryIcon(job.category)"
                   class="size-3.5 shrink-0 text-primary/80"
                   aria-hidden="true"
                 />
-                <span>{{ categoryName(job.categorySlug) }}</span>
+                <span>{{ categoryName(job.category) }}</span>
               </p>
             </div>
 

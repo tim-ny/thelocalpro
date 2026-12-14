@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
   const input = parsed.data
   const email = input.email.trim().toLowerCase()
   const name = `${input.firstName} ${input.lastName}`.trim()
-  const passwordHash = await hashPassword(input.password)
+  const password = await hashPassword(input.password)
 
   let inserted: typeof users.$inferSelect | undefined
 
@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
         email,
         name,
         role: 'customer',
-        passwordHash,
+        password,
         phone: input.phone.trim(),
         location: input.location?.trim() || null,
         termsAcceptedAt: new Date(),
@@ -61,11 +61,11 @@ export default defineEventHandler(async (event) => {
   }
 
   const sessionUser = {
-    id: inserted.id,
+    id: String(inserted.id),
     email: inserted.email,
     name: inserted.name,
     role: inserted.role,
-    avatarUrl: inserted.avatarUrl,
+    avatar: inserted.avatar,
   }
 
   await replaceUserSession(event, {

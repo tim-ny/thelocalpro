@@ -1,11 +1,11 @@
 export interface InboxConversation {
   id: string
-  jobId: string
+  jobId: number
   jobTitle: string
-  proId: string
+  proId: number
   proName: string
-  proAvatarUrl: string | null
-  quoteAmountCents: number
+  proAvatar: string | null
+  quoteAmount: number
   quoteStatus: 'pending' | 'accepted' | 'declined' | 'withdrawn'
   quoteCreatedAt: string
   lastMessageBody: string | null
@@ -14,10 +14,10 @@ export interface InboxConversation {
 }
 
 export interface InboxMessage {
-  id: string
-  jobId: string | null
-  senderId: string
-  recipientId: string
+  id: number
+  jobId: number | null
+  senderId: number
+  recipientId: number
   body: string
   readAt: string | null
   createdAt: string

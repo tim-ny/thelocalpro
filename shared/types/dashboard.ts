@@ -1,21 +1,21 @@
 export type DashboardJobStatus = 'active' | 'quoted' | 'in_progress' | 'completed' | 'cancelled'
 
 export interface DashboardJobAttachment {
-  id: string
+  id: number
   name: string
   url: string
   mimeType: string
-  sizeBytes: number
+  size: number
 }
 
 export interface DashboardJob {
-  id: string
+  id: number
   title: string
-  categorySlug: string | null
+  category: string | null
   description: string
   location: string | null
-  budgetMinCents: number | null
-  budgetMaxCents: number | null
+  budgetMin: number | null
+  budgetMax: number | null
   preferredTiming: string | null
   status: DashboardJobStatus
   createdAt: string
@@ -26,27 +26,34 @@ export interface DashboardJob {
 }
 
 export interface DashboardMessage {
-  id: string
-  jobId: string | null
-  senderId: string
-  recipientId: string
+  id: number
+  jobId: number | null
+  senderId: number
+  recipientId: number
   body: string
   readAt: string | null
   createdAt: string
 }
 
 export interface DashboardProfile {
-  id: string
+  id: number
   email: string
   name: string | null
   phone: string | null
   location: string | null
-  avatarUrl: string | null
+  avatar: string | null
   role: 'customer' | 'pro' | 'admin'
   emailVerified: boolean
   phoneVerified: boolean
   marketingOptIn: boolean
   memberSince: string | null
+}
+
+export interface DashboardStats {
+  active: number
+  quoted: number
+  inProgress: number
+  unreadMessages: number
 }
 
 export interface DashboardResponse {
@@ -55,5 +62,5 @@ export interface DashboardResponse {
   quotedJobs: DashboardJob[]
   inProgressJobs: DashboardJob[]
   recentMessages: DashboardMessage[]
-  stats: { active: number; quoted: number; inProgress: number; unreadMessages: number }
+  stats: DashboardStats
 }
