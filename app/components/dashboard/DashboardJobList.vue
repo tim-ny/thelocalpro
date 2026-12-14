@@ -208,10 +208,12 @@ function postedLabel(value: string): string {
               class="group relative block size-14 overflow-hidden rounded-md ring-1 ring-inset ring-default bg-muted"
               :aria-label="`Open attachment ${file.name}`"
             >
-              <img
+              <NuxtImg
                 v-if="file.mimeType.startsWith('image/')"
                 :src="file.url"
                 :alt="file.name"
+                width="56"
+                height="56"
                 class="size-full object-cover"
                 loading="lazy"
                 decoding="async"
