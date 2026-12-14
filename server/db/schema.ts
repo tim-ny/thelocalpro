@@ -78,6 +78,27 @@ export const verificationCodes = pgTable(
   ],
 )
 
+export const locations = pgTable(
+  'locations',
+  {
+    id: serial('id').primaryKey(),
+    name: varchar('name', { length: 255 }).notNull(),
+    city: varchar('city', { length: 120 }).notNull(),
+    region: varchar('region', { length: 120 }),
+    country: varchar('country', { length: 120 }).notNull(),
+    countryCode: varchar('country_code', { length: 2 }).notNull(),
+    latitude: text('latitude').notNull(),
+    longitude: text('longitude').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('locations_name_index').on(table.name),
+    index('locations_city_index').on(table.city),
+    index('locations_country_code_index').on(table.countryCode),
+    index('locations_created_at_index').on(table.createdAt),
+  ],
+)
+
 export const authRateLimits = pgTable(
   'auth_rate_limits',
   {

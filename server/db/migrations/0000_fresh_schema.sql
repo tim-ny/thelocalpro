@@ -86,6 +86,18 @@ CREATE TABLE "verification_codes" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "locations" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"name" varchar(255) NOT NULL,
+	"city" varchar(120) NOT NULL,
+	"region" varchar(120),
+	"country" varchar(120) NOT NULL,
+	"country_code" varchar(2) NOT NULL,
+	"latitude" text NOT NULL,
+	"longitude" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 ALTER TABLE "job_attachments" ADD CONSTRAINT "job_attachments_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "messages" ADD CONSTRAINT "messages_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -94,6 +106,10 @@ ALTER TABLE "messages" ADD CONSTRAINT "messages_recipient_id_users_id_fk" FOREIG
 ALTER TABLE "quotes" ADD CONSTRAINT "quotes_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "quotes" ADD CONSTRAINT "quotes_pro_id_users_id_fk" FOREIGN KEY ("pro_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "verification_codes" ADD CONSTRAINT "verification_codes_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "locations_name_index" ON "locations" USING btree ("name");--> statement-breakpoint
+CREATE INDEX "locations_city_index" ON "locations" USING btree ("city");--> statement-breakpoint
+CREATE INDEX "locations_country_code_index" ON "locations" USING btree ("country_code");--> statement-breakpoint
+CREATE INDEX "locations_created_at_index" ON "locations" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "auth_rate_limits_expires_at_index" ON "auth_rate_limits" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "auth_rate_limits_updated_at_index" ON "auth_rate_limits" USING btree ("updated_at");--> statement-breakpoint
 CREATE INDEX "job_attachments_job_id_created_at_index" ON "job_attachments" USING btree ("job_id","created_at");--> statement-breakpoint

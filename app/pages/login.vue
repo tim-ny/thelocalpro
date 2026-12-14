@@ -4,12 +4,10 @@ import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 definePageMeta({ layout: 'auth' })
 
 useSeoMeta({
-  title: 'Log in or sign up',
-  description: 'Log in to TheLocalPro as a customer or service provider.',
+  title: 'Log in',
+  description: 'Log in to TheLocalPro to manage jobs, quotes, messages, and your account.',
   robots: 'noindex, follow',
 })
-
-type AccountRole = 'customer' | 'pro'
 
 interface LoginState {
   email: string
@@ -17,7 +15,6 @@ interface LoginState {
   remember: boolean
 }
 
-const role = ref<AccountRole>('customer')
 const submitting = ref(false)
 const notice = ref<{ title: string; description: string; color: 'neutral' | 'error' | 'success' } | null>(null)
 
@@ -29,22 +26,6 @@ const state = reactive<LoginState>({
   password: '',
   remember: true,
 })
-
-const roleOptions = [
-  {
-    value: 'customer' as const,
-    label: 'Customer',
-    description: 'Find and book local pros',
-    icon: 'i-lucide-house',
-  },
-  {
-    value: 'pro' as const,
-    label: 'Service provider',
-    description: 'Manage leads and jobs',
-    icon: 'i-lucide-hammer',
-  },
-]
-
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
@@ -75,11 +56,19 @@ function getFetchErrorMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
-function safeRedirectTo(): string {
+function dashboardForRole(role?: string): string {
+  return role === 'pro' ? '/pro' : '/active-jobs'
+}
+
+function safeRedirectTo(role?: string): string {
   const redirectTo = route.query.redirectTo
-  if (typeof redirectTo !== 'string') return '/active-jobs'
-  if (!redirectTo.startsWith('/') || redirectTo.startsWith('//')) return '/active-jobs'
-  return redirectTo
+  if (typeof redirectTo === 'string' && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
+    // Don't send a pro to a customer-only path or vice versa.
+    if (role === 'pro' && redirectTo.startsWith('/active-jobs')) return '/pro'
+    if (role !== 'pro' && redirectTo.startsWith('/pro')) return '/active-jobs'
+    return redirectTo
+  }
+  return dashboardForRole(role)
 }
 
 async function onSubmit(event: FormSubmitEvent<LoginState>) {
@@ -88,17 +77,16 @@ async function onSubmit(event: FormSubmitEvent<LoginState>) {
 
   try {
     const formState = event.data ?? state
-    await $fetch('/api/auth/login', {
+    const result = await $fetch<{ user: { role: string } }>('/api/auth/login', {
       method: 'POST',
       body: {
         email: formState.email.trim().toLowerCase(),
         password: formState.password,
         remember: formState.remember,
-        accountType: role.value,
       },
     })
     await refreshSession()
-    await navigateTo(safeRedirectTo())
+    await navigateTo(safeRedirectTo(result.user?.role))
   }
   catch (error) {
     notice.value = {
@@ -110,129 +98,144 @@ async function onSubmit(event: FormSubmitEvent<LoginState>) {
   finally { submitting.value = false }
 }
 
-function onValidationError() {
-  notice.value = {
-    title: 'Please check the highlighted fields',
-    description: 'We need a valid email and password to continue.',
-    color: 'error',
-  }
-}
 
-function onProvider(provider: string) {
-  notice.value = {
-    title: `${provider} isn’t connected yet`,
-    description: 'Social sign-in will be added with authentication. You can use the email form design for now.',
-    color: 'neutral',
-  }
-}
-
+const highlights = [
+  { icon: 'i-lucide-shield-check', text: 'Verified pros and protected account access' },
+  { icon: 'i-lucide-message-square', text: 'Quotes, messages, and job updates in one place' },
+  { icon: 'i-lucide-clock-3', text: 'Pick up right where you left off' },
+]
 </script>
 
 <template>
-  <AuthShell
-    title="Log in or sign up"
-    description="Great local help starts here. Choose how you’re joining, then pick up where you left off."
-  >
-    <UFormField label="Who are you signing in as?" class="mb-5">
-      <UTabs
-        v-model="role"
-        :items="roleOptions"
-        :content="false"
-        @update:model-value="notice = null"
-      />
-    </UFormField>
-
-    <p class="mb-5 text-xs leading-relaxed text-muted">
-      <template v-if="role === 'pro'">
-        Service providers use the same sign in. Registration for service providers is coming separately.
-      </template>
-      <template v-else>
-        Homeowners, renters, landlords, and property managers can log in as customers.
-      </template>
-    </p>
-
-    <UForm :state="state" :validate="validate" novalidate class="space-y-4" @submit="onSubmit" @error="onValidationError">
-      <UFormField name="email" label="Email" required>
-        <UInput
-          v-model="state.email"
-          name="email"
-          type="email"
-          placeholder="you@example.com"
-          autocomplete="username"
-          icon="i-lucide-mail"
-          class="w-full"
-          :disabled="submitting"
-        />
-      </UFormField>
-
-      <UFormField name="password" label="Password" required>
-        <AuthPasswordInput
-          v-model="state.password"
-          name="password"
-          placeholder="Enter your password"
-          autocomplete="current-password"
-          :required="true"
-          :disabled="submitting"
-        />
-        <template #hint>
-          <NuxtLink
-            to="/support"
-            class="text-xs font-medium text-primary transition-colors"
-          >
-            Forgot password?
+  <UContainer class="py-8 sm:py-12 lg:py-16">
+    <div class="mx-auto grid max-w-5xl overflow-hidden rounded-2xl border border-default bg-default shadow-sm lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)]">
+      <!-- Form side -->
+      <div class="px-6 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-12">
+        <div class="mx-auto max-w-md">
+          <NuxtLink to="/" class="inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-highlighted">
+            <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
+            Back to home
           </NuxtLink>
-        </template>
-      </UFormField>
 
-      <UCheckbox v-model="state.remember" name="remember" label="Keep me signed in on this device" :disabled="submitting" />
+          <div class="mt-8">
+            <p class="text-sm font-medium text-primary">TheLocalPro</p>
+            <h1 class="mt-3 text-3xl font-semibold tracking-tight text-highlighted sm:text-4xl">
+              Welcome back
+            </h1>
+            <p class="mt-3 max-w-sm text-sm leading-relaxed text-muted sm:text-base">
+              Log in to manage your jobs, quotes, and messages. Customers and service providers use the same account sign-in.
+            </p>
+          </div>
 
-      <UButton
-        type="submit"
-        block
-        size="lg"
-        color="primary"
-        trailing-icon="i-lucide-arrow-right"
-        label="Continue"
-        
-        :loading="submitting"
-        :disabled="submitting"
-      />
+          <UForm :state="state" :validate="validate" novalidate class="mt-8 space-y-5" @submit="onSubmit">
+            <UFormField name="email" label="Email address" required>
+              <UInput
+                v-model="state.email"
+                name="email"
+                type="email"
+                placeholder="you@example.com"
+                autocomplete="username"
+                icon="i-lucide-mail"
+                size="lg"
+                class="w-full"
+                :disabled="submitting"
+              />
+            </UFormField>
 
-      <div aria-live="polite">
-          <UAlert
-            v-if="notice"
-            :title="notice.title"
-            :description="notice.description"
-            :color="notice.color"
-            variant="subtle"
-            :icon="
-              notice.color === 'error'
-                ? 'i-lucide-circle-alert'
-                : notice.color === 'success'
-                  ? 'i-lucide-circle-check'
-                  : 'i-lucide-info'
-            "
-          />
+            <UFormField name="password" label="Password" required>
+              <AuthPasswordInput
+                v-model="state.password"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                :required="true"
+                :disabled="submitting"
+              />
+              <template #hint>
+                <NuxtLink to="/support" class="text-xs font-medium text-primary hover:underline">
+                  Forgot password?
+                </NuxtLink>
+              </template>
+            </UFormField>
+
+            <div class="flex items-center justify-between gap-3">
+              <UCheckbox v-model="state.remember" name="remember" label="Keep me signed in" :disabled="submitting" />
+            </div>
+
+            <UButton
+              type="submit"
+              block
+              size="lg"
+              color="primary"
+              label="Log in"
+              trailing-icon="i-lucide-arrow-right"
+              :loading="submitting"
+              :disabled="submitting"
+              :ui="{ trailingIcon: 'ms-0' }"
+            />
+
+            <div aria-live="polite">
+              <UAlert
+                v-if="notice"
+                :title="notice.title"
+                :description="notice.description"
+                :color="notice.color"
+                variant="subtle"
+                :icon="notice.color === 'error' ? 'i-lucide-circle-alert' : notice.color === 'success' ? 'i-lucide-circle-check' : 'i-lucide-info'"
+              />
+            </div>
+          </UForm>
+
+          <div class="mt-8 border-t border-default pt-6">
+            <p class="text-sm text-muted">
+              New to TheLocalPro?
+              <NuxtLink to="/register" class="font-semibold text-primary hover:underline">Create a customer account</NuxtLink>
+            </p>
+            <p class="mt-3 text-xs leading-relaxed text-muted">
+              By logging in, you agree to our
+              <NuxtLink to="/terms" class="font-medium text-default underline decoration-default underline-offset-2">Terms</NuxtLink>
+              and
+              <NuxtLink to="/privacy" class="font-medium text-default underline decoration-default underline-offset-2">Privacy Policy</NuxtLink>.
+            </p>
+          </div>
+        </div>
       </div>
-    </UForm>
 
-    <template #social>
-      <AuthSocialAuthButtons @provider="onProvider" />
-    </template>
+      <!-- Context side -->
+      <div class="relative hidden border-l border-default bg-elevated/40 lg:block">
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,color-mix(in_oklch,var(--ui-primary)_18%,transparent),transparent_45%),radial-gradient(circle_at_bottom_left,color-mix(in_oklch,var(--ui-primary)_10%,transparent),transparent_40%)]" aria-hidden="true" />
+        <div class="relative flex h-full flex-col justify-between p-10 xl:p-12">
+          <div>
+            <div class="inline-flex items-center gap-2 rounded-full border border-default bg-default/70 px-3 py-1 text-xs font-medium text-muted backdrop-blur">
+              <span class="size-1.5 rounded-full bg-success" aria-hidden="true" />
+              Secure account access
+            </div>
 
-    <template #footer>
-      Don’t have an account?
-      <NuxtLink to="/register" class="font-semibold text-primary">Create your account</NuxtLink>
-      <span class="mx-1.5 text-muted" aria-hidden="true">·</span>
-      <NuxtLink to="/" class="text-muted transition-colors">Back home</NuxtLink>
-    </template>
+            <h2 class="mt-8 max-w-sm text-2xl font-semibold tracking-tight text-highlighted xl:text-3xl">
+              Your home projects, handled with clarity.
+            </h2>
+            <p class="mt-4 max-w-sm text-sm leading-relaxed text-muted">
+              Post work, compare quotes, message verified pros, and keep every detail in one trusted place.
+            </p>
 
-    <template #terms>
-      By continuing, you agree to TheLocalPro’s
-      <NuxtLink to="/terms" class="font-medium text-primary">Terms</NuxtLink>
-      and
-      <NuxtLink to="/privacy" class="font-medium text-primary">Privacy Policy</NuxtLink>.
-      We’ll never post without your permission.
-    </template>
-  </AuthShell>
+            <ul class="mt-10 space-y-4">
+              <li v-for="item in highlights" :key="item.text" class="flex items-start gap-3">
+                <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+                  <UIcon :name="item.icon" class="size-4" aria-hidden="true" />
+                </span>
+                <span class="pt-1 text-sm leading-relaxed text-muted">{{ item.text }}</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="mt-10 rounded-xl border border-default bg-default/70 p-5 backdrop-blur">
+            <p class="text-sm font-medium text-highlighted">One login, the right workspace</p>
+            <p class="mt-2 text-sm leading-relaxed text-muted">
+              Customers land in their job dashboard. Service providers land in their pro workspace.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </UContainer>
 </template>

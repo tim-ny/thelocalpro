@@ -211,7 +211,6 @@ async function onSubmit(event: FormSubmitEvent<JobState>) {
   finally { submitting.value = false }
 }
 
-function onValidationError() { notice.value = { title: 'Please check your job details', description: 'Complete required fields + check your budget.', color: 'error' } }
 
 async function goToLoginWithPendingJob() {
   savePendingJob(state)
@@ -234,7 +233,7 @@ onMounted(async () => { restorePendingJob(); await refreshVerification() })
     </UCard>
 
     <UCard :class="!props.compact && guest ? 'mt-6' : ''" :ui="cardUi">
-      <UForm novalidate :class="props.compact ? 'space-y-4' : 'space-y-5'" :state="state" :validate="validate" @submit="onSubmit" @error="onValidationError">
+      <UForm novalidate :class="props.compact ? 'space-y-4' : 'space-y-5'" :state="state" :validate="validate" @submit="onSubmit">
         <UFormField name="title" label="Job title" required><UInput v-model="state.title" name="title" placeholder="e.g. Replace kitchen faucet + check shut-off valves" class="w-full" /></UFormField>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -261,7 +260,7 @@ onMounted(async () => { restorePendingJob(); await refreshVerification() })
 
         <UAlert v-if="!props.compact && loggedIn && contactsVerified" title="Contact details verified" description="Email + phone are verified. You can post your job." icon="i-lucide-shield-check" variant="subtle" />
 
-        <UButton type="submit" block :size="props.compact ? 'md' : 'lg'" :label="submitLabel" icon="i-lucide-arrow-right" :loading="submitting" :disabled="submitting" />
+        <UButton type="submit" block :size="props.compact ? 'md' : 'lg'" :label="submitLabel" icon="i-lucide-arrow-right" :loading="submitting" :disabled="submitting" :ui="{ trailingIcon: 'ms-0' }" />
       </UForm>
       <div aria-live="polite">
         <UAlert v-if="notice" :title="notice.title" :description="notice.description" :color="notice.color" variant="subtle" class="mt-5" />

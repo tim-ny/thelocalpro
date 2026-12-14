@@ -48,7 +48,7 @@ onMounted(() => { if (token.value) verify(token.value) })
       <UFormField name="token" label="Verification token" help="We opened your verification link automatically when possible.">
         <UInput v-model="token" name="token" autocomplete="off" placeholder="Paste verification token" />
       </UFormField>
-      <UButton type="submit" block label="Verify email" :loading="submitting" :disabled="submitting" />
+      <UButton type="submit" block label="Verify email" :loading="submitting" :disabled="submitting" :ui="{ trailingIcon: 'ms-0' }" />
     </UForm>
 
     <UAlert v-if="status" :title="status.title" :description="status.description" :color="status.color" variant="subtle" class="mt-5" />
