@@ -23,6 +23,25 @@ const props = withDefaults(
   },
 )
 
+const page = ref(1)
+const pageSize = 10
+
+const total = computed(() => props.jobs?.length ?? 0)
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+const pagedJobs = computed(() => {
+  const start = (page.value - 1) * pageSize
+  return (props.jobs ?? []).slice(start, start + pageSize)
+})
+const rangeLabel = computed(() => {
+  if (!total.value) return ''
+  const start = (page.value - 1) * pageSize + 1
+  const end = Math.min(page.value * pageSize, total.value)
+  return `Showing ${start}-${end} of ${total.value}`
+})
+
+watch(() => props.jobs, () => { page.value = 1 })
+watch(totalPages, (value) => { if (page.value > value) page.value = value })
+
 const emptyActions = computed(() =>
   props.actionClick
     ? [{ label: props.actionLabel, onClick: props.actionClick }]
@@ -112,8 +131,7 @@ function postedLabel(value: string): string {
       :key="n"
       variant="outline"
       :ui="{ body: 'p-4 sm:p-5' }"
-      ><USkeleton class="h-32 w-full"
-    /></UCard>
+    ><USkeleton class="h-32 w-full" /></UCard>
   </div>
 
   <UCard v-else-if="!props.jobs?.length" variant="outline">
@@ -125,147 +143,158 @@ function postedLabel(value: string): string {
     />
   </UCard>
 
-  <ul v-else class="space-y-3">
-    <li v-for="job in props.jobs" :key="job.id">
-      <UCard variant="outline" :ui="{ body: 'p-4 sm:p-5' }">
-        <article>
-          <!-- Location + freshness are the scan anchors. -->
-          <div
-            class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2"
-          >
-            <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-              <p
-                class="inline-flex min-w-0 items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-primary/15"
-              >
-                <UIcon
-                  name="i-lucide-map-pin"
-                  class="size-3.5 shrink-0"
-                  aria-hidden="true"
-                />
-                <span class="truncate">{{
-                  shortLocation(job.location) || 'Location to confirm'
-                }}</span>
-              </p>
-              <p
-                v-if="categoryName(job.category)"
-                class="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2 py-1 text-xs text-muted ring-1 ring-inset ring-default"
-              >
-                <UIcon
-                  :name="categoryIcon(job.category)"
-                  class="size-3.5 shrink-0 text-primary/80"
-                  aria-hidden="true"
-                />
-                <span>{{ categoryName(job.category) }}</span>
-              </p>
-            </div>
+  <div v-else class="space-y-4">
+    <div class="flex items-center justify-between gap-3">
+      <p class="text-sm text-muted">{{ rangeLabel }}</p>
+      <p class="text-sm text-muted">{{ total }} {{ total === 1 ? 'job' : 'jobs' }}</p>
+    </div>
 
-            <div class="flex shrink-0 items-center gap-2">
-              <span
-                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset"
-                :class="statusFor(job).pill"
-              >
-                <span
-                  class="size-1.5 rounded-full bg-current"
-                  aria-hidden="true"
-                />
-                {{ statusFor(job).label }}
-              </span>
-              <span
-                class="inline-flex items-center gap-1.5 rounded-full bg-elevated px-2.5 py-1 text-xs font-medium text-muted ring-1 ring-inset ring-default"
-              >
-                <UIcon
-                  name="i-lucide-clock"
-                  class="size-3 text-primary/80"
-                  aria-hidden="true"
-                />
-                <span
-                  ><span class="sr-only">Posted </span
-                  >{{ postedLabel(job.createdAt) }}</span
+    <ul class="space-y-3">
+      <li v-for="job in pagedJobs" :key="job.id">
+        <UCard variant="outline" :ui="{ body: 'p-4 sm:p-5' }">
+          <article>
+            <!-- Location + freshness are the scan anchors. -->
+            <div
+              class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2"
+            >
+              <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+                <p
+                  class="inline-flex min-w-0 items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-primary/15"
                 >
+                  <UIcon
+                    name="i-lucide-map-pin"
+                    class="size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span class="truncate">{{
+                    shortLocation(job.location) || 'Location to confirm'
+                  }}</span>
+                </p>
+                <p
+                  v-if="categoryName(job.category)"
+                  class="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2 py-1 text-xs text-muted ring-1 ring-inset ring-default"
+                >
+                  <UIcon
+                    :name="categoryIcon(job.category)"
+                    class="size-3.5 shrink-0 text-primary/80"
+                    aria-hidden="true"
+                  />
+                  <span>{{ categoryName(job.category) }}</span>
+                </p>
+              </div>
+
+              <div class="flex shrink-0 items-center gap-2">
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset"
+                  :class="statusFor(job).pill"
+                >
+                  <span
+                    class="size-1.5 rounded-full bg-current"
+                    aria-hidden="true"
+                  />
+                  {{ statusFor(job).label }}
+                </span>
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full bg-elevated px-2.5 py-1 text-xs font-medium text-muted ring-1 ring-inset ring-default"
+                >
+                  <UIcon
+                    name="i-lucide-clock"
+                    class="size-3 text-primary/80"
+                    aria-hidden="true"
+                  />
+                  <span
+                    ><span class="sr-only">Posted </span
+                    >{{ postedLabel(job.createdAt) }}</span
+                  >
+                </span>
+              </div>
+            </div>
+
+            <h3
+              class="mt-2.5 line-clamp-2 wrap-break-word text-base font-semibold tracking-tight text-highlighted text-pretty sm:text-lg"
+            >
+              {{ job.title }}
+            </h3>
+            <p
+              v-if="job.description"
+              class="mt-1 line-clamp-2 text-sm leading-relaxed text-muted"
+            >
+              {{ job.description }}
+            </p>
+
+            <div v-if="job.attachments?.length" class="mt-3 flex flex-wrap gap-2">
+              <a
+                v-for="file in job.attachments.slice(0, 3)"
+                :key="file.id || file.url"
+                :href="file.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="group relative block size-14 overflow-hidden rounded-md ring-1 ring-inset ring-default bg-muted"
+                :aria-label="`Open attachment ${file.name}`"
+              >
+                <NuxtImg
+                  v-if="file.mimeType.startsWith('image/')"
+                  :src="file.url"
+                  :alt="file.name"
+                  width="56"
+                  height="56"
+                  class="size-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span v-else class="flex size-full items-center justify-center text-muted">
+                  <UIcon name="i-lucide-file-video" class="size-5" aria-hidden="true" />
+                </span>
+              </a>
+              <span
+                v-if="job.attachments.length > 3"
+                class="inline-flex size-14 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted ring-1 ring-inset ring-default"
+              >
+                +{{ job.attachments.length - 3 }}
               </span>
             </div>
-          </div>
 
-          <h3
-            class="mt-2.5 line-clamp-2 wrap-break-word text-base font-semibold tracking-tight text-highlighted text-pretty sm:text-lg"
-          >
-            {{ job.title }}
-          </h3>
-          <p
-            v-if="job.description"
-            class="mt-1 line-clamp-2 text-sm leading-relaxed text-muted"
-          >
-            {{ job.description }}
-          </p>
+            <ul class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <li
+                class="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 font-medium text-primary ring-1 ring-inset ring-primary/15"
+              >
+                <UIcon
+                  name="i-lucide-badge-dollar-sign"
+                  class="size-3.5"
+                  aria-hidden="true"
+                />
+                <span>{{ budget(job) }}</span>
+              </li>
+              <li
+                v-if="timingLabel(job.preferredTiming)"
+                class="inline-flex items-center gap-1.5 rounded-md bg-warning/10 px-2 py-1 text-warning ring-1 ring-inset ring-warning/15"
+              >
+                <UIcon
+                  name="i-lucide-calendar-clock"
+                  class="size-3.5"
+                  aria-hidden="true"
+                />
+                <span>{{ timingLabel(job.preferredTiming) }}</span>
+              </li>
+              <li
+                v-if="job.matchedPros !== undefined"
+                class="inline-flex items-center gap-1.5 rounded-md bg-info/10 px-2 py-1 text-info ring-1 ring-inset ring-info/15"
+              >
+                <UIcon
+                  name="i-lucide-users"
+                  class="size-3.5"
+                  aria-hidden="true"
+                />
+                <span>{{ job.matchedPros }} pros</span>
+              </li>
+            </ul>
+          </article>
+        </UCard>
+      </li>
+    </ul>
 
-          <div v-if="job.attachments?.length" class="mt-3 flex flex-wrap gap-2">
-            <a
-              v-for="file in job.attachments.slice(0, 3)"
-              :key="file.id || file.url"
-              :href="file.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="group relative block size-14 overflow-hidden rounded-md ring-1 ring-inset ring-default bg-muted"
-              :aria-label="`Open attachment ${file.name}`"
-            >
-              <NuxtImg
-                v-if="file.mimeType.startsWith('image/')"
-                :src="file.url"
-                :alt="file.name"
-                width="56"
-                height="56"
-                class="size-full object-cover"
-                loading="lazy"
-                decoding="async"
-              />
-              <span v-else class="flex size-full items-center justify-center text-muted">
-                <UIcon name="i-lucide-file-video" class="size-5" aria-hidden="true" />
-              </span>
-            </a>
-            <span
-              v-if="job.attachments.length > 3"
-              class="inline-flex size-14 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted ring-1 ring-inset ring-default"
-            >
-              +{{ job.attachments.length - 3 }}
-            </span>
-          </div>
-
-          <ul class="mt-3 flex flex-wrap items-center gap-2 text-xs">
-            <li
-              class="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 font-medium text-primary ring-1 ring-inset ring-primary/15"
-            >
-              <UIcon
-                name="i-lucide-badge-dollar-sign"
-                class="size-3.5"
-                aria-hidden="true"
-              />
-              <span>{{ budget(job) }}</span>
-            </li>
-            <li
-              v-if="timingLabel(job.preferredTiming)"
-              class="inline-flex items-center gap-1.5 rounded-md bg-warning/10 px-2 py-1 text-warning ring-1 ring-inset ring-warning/15"
-            >
-              <UIcon
-                name="i-lucide-calendar-clock"
-                class="size-3.5"
-                aria-hidden="true"
-              />
-              <span>{{ timingLabel(job.preferredTiming) }}</span>
-            </li>
-            <li
-              v-if="job.matchedPros !== undefined"
-              class="inline-flex items-center gap-1.5 rounded-md bg-info/10 px-2 py-1 text-info ring-1 ring-inset ring-info/15"
-            >
-              <UIcon
-                name="i-lucide-users"
-                class="size-3.5"
-                aria-hidden="true"
-              />
-              <span>{{ job.matchedPros }} pros</span>
-            </li>
-          </ul>
-        </article>
-      </UCard>
-    </li>
-  </ul>
+    <div v-if="totalPages > 1" class="flex justify-center pt-2">
+      <UPagination v-model:page="page" :total="total" :items-per-page="pageSize" />
+    </div>
+  </div>
 </template>
