@@ -1,11 +1,11 @@
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { useDb } from '../db'
-import { jobs, messages, users } from '../db/schema'
+import { jobAttachments, jobs, messages, users } from '../db/schema'
 import type { DashboardJob, DashboardResponse } from '../../shared/types/dashboard'
 
 const relevantStatuses = ['active', 'quoted', 'in_progress'] as const
 
-function serializeJob(job: {
+type JobRow = {
   id: string
   title: string
   categorySlug: string | null
@@ -17,11 +17,14 @@ function serializeJob(job: {
   status: DashboardJob['status']
   createdAt: Date
   updatedAt: Date
-}): DashboardJob {
+}
+
+function serializeJob(job: JobRow, attachments: DashboardJob['attachments'] = []): DashboardJob {
   return {
     ...job,
     createdAt: job.createdAt.toISOString(),
     updatedAt: job.updatedAt.toISOString(),
+    attachments,
   }
 }
 
@@ -95,9 +98,32 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
   const profileRow = profileRows[0]
   if (!profileRow) throw createError({ statusCode: 404, statusMessage: 'Account not found' })
 
-  const activeJobs = relevantJobs.filter(job => job.status === 'active').map(serializeJob)
-  const quotedJobs = relevantJobs.filter(job => job.status === 'quoted').map(serializeJob)
-  const inProgressJobs = relevantJobs.filter(job => job.status === 'in_progress').map(serializeJob)
+  const jobIds = relevantJobs.map((job) => job.id)
+  const attachmentRows = jobIds.length
+    ? await db
+        .select({
+          id: jobAttachments.id,
+          jobId: jobAttachments.jobId,
+          name: jobAttachments.name,
+          url: jobAttachments.url,
+          mimeType: jobAttachments.mimeType,
+          sizeBytes: jobAttachments.sizeBytes,
+        })
+        .from(jobAttachments)
+        .where(inArray(jobAttachments.jobId, jobIds))
+        .orderBy(desc(jobAttachments.createdAt))
+    : []
+
+  const attachmentsByJob = new Map<string, NonNullable<DashboardJob['attachments']>>()
+  for (const attachment of attachmentRows) {
+    const list = attachmentsByJob.get(attachment.jobId) ?? []
+    list.push(attachment)
+    attachmentsByJob.set(attachment.jobId, list)
+  }
+
+  const activeJobs = relevantJobs.filter(job => job.status === 'active').map((job) => serializeJob(job, attachmentsByJob.get(job.id) ?? []))
+  const quotedJobs = relevantJobs.filter(job => job.status === 'quoted').map((job) => serializeJob(job, attachmentsByJob.get(job.id) ?? []))
+  const inProgressJobs = relevantJobs.filter(job => job.status === 'in_progress').map((job) => serializeJob(job, attachmentsByJob.get(job.id) ?? []))
 
   return {
     profile: {

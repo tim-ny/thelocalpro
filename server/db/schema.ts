@@ -127,6 +127,22 @@ export const jobs = pgTable(
   ],
 )
 
+export const jobAttachments = pgTable(
+  'job_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 255 }).notNull(),
+    url: text('url').notNull(),
+    mimeType: varchar('mime_type', { length: 120 }).notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    createdAt: createdAt(),
+  },
+  table => [
+    index('job_attachments_job_created_idx').on(table.jobId, table.createdAt),
+  ],
+)
+
 export const quotes = pgTable(
   'quotes',
   {
@@ -174,6 +190,11 @@ export const jobsRelations = relations(jobs, ({ one, many }) => ({
   customer: one(users, { fields: [jobs.customerId], references: [users.id] }),
   quotes: many(quotes),
   messages: many(messages),
+  attachments: many(jobAttachments),
+}))
+
+export const jobAttachmentsRelations = relations(jobAttachments, ({ one }) => ({
+  job: one(jobs, { fields: [jobAttachments.jobId], references: [jobs.id] }),
 }))
 
 export const quotesRelations = relations(quotes, ({ one }) => ({

@@ -1,5 +1,13 @@
 export type DashboardJobStatus = 'active' | 'quoted' | 'in_progress' | 'completed' | 'cancelled'
 
+export interface DashboardJobAttachment {
+  id: string
+  name: string
+  url: string
+  mimeType: string
+  sizeBytes: number
+}
+
 export interface DashboardJob {
   id: string
   title: string
@@ -12,6 +20,7 @@ export interface DashboardJob {
   status: DashboardJobStatus
   createdAt: string
   updatedAt: string
+  attachments?: DashboardJobAttachment[]
   // Demo-only extras used by the customer job cards.
   matchedPros?: number
 }

@@ -101,14 +101,7 @@ function budget(job: DashboardJob): string {
   return formatMoney(job.budgetMinCents ?? job.budgetMaxCents) || 'Flexible'
 }
 function postedLabel(value: string): string {
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000)
-  if (days <= 0) return 'Today'
-  if (days === 1) return '1d ago'
-  if (days < 7) return `${days}d ago`
-  return new Intl.DateTimeFormat('en', {
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(value))
+  return timeAgo(value)
 }
 </script>
 
@@ -204,6 +197,36 @@ function postedLabel(value: string): string {
           >
             {{ job.description }}
           </p>
+
+          <div v-if="job.attachments?.length" class="mt-3 flex flex-wrap gap-2">
+            <a
+              v-for="file in job.attachments.slice(0, 3)"
+              :key="file.id || file.url"
+              :href="file.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="group relative block size-14 overflow-hidden rounded-md ring-1 ring-inset ring-default bg-muted"
+              :aria-label="`Open attachment ${file.name}`"
+            >
+              <img
+                v-if="file.mimeType.startsWith('image/')"
+                :src="file.url"
+                :alt="file.name"
+                class="size-full object-cover"
+                loading="lazy"
+                decoding="async"
+              />
+              <span v-else class="flex size-full items-center justify-center text-muted">
+                <UIcon name="i-lucide-file-video" class="size-5" aria-hidden="true" />
+              </span>
+            </a>
+            <span
+              v-if="job.attachments.length > 3"
+              class="inline-flex size-14 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted ring-1 ring-inset ring-default"
+            >
+              +{{ job.attachments.length - 3 }}
+            </span>
+          </div>
 
           <ul class="mt-3 flex flex-wrap items-center gap-2 text-xs">
             <li

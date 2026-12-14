@@ -27,6 +27,7 @@ const state = reactive<JobState>(emptyState())
 const submitting = ref(false)
 const notice = ref<{ title: string; description: string; color: 'success' | 'error' | 'neutral' } | null>(null)
 const verification = reactive({ emailVerified: false, phoneVerified: false, phone: '', checked: false })
+const selectedFiles = ref<File[]>([])
 
 const { loggedIn } = useUserSession()
 
@@ -55,9 +56,10 @@ function validate(formState: Partial<JobState>): FormError[] {
   if (!formState.category) errors.push({ name: 'category', message: 'Choose a category.' })
   if (!formState.description?.trim() || formState.description.trim().length < 20) errors.push({ name: 'description', message: 'Describe the work in at least 20 characters.' })
   if (!formState.location?.trim()) errors.push({ name: 'location', message: 'Add a city or ZIP.' })
-  if (formState.budgetMin && Number(formState.budgetMin) < 0) errors.push({ name: 'budgetMin', message: 'Budget cannot be negative.' })
-  if (formState.budgetMax && Number(formState.budgetMax) < 0) errors.push({ name: 'budgetMax', message: 'Budget cannot be negative.' })
-  if (formState.budgetMin && formState.budgetMax && Number(formState.budgetMin) > Number(formState.budgetMax)) errors.push({ name: 'budgetMax', message: 'Maximum budget must be higher.' })
+  const moneyPattern = /^\d+(\.\d{1,2})?$/
+  if (formState.budgetMin?.trim() && (!moneyPattern.test(formState.budgetMin.trim()) || Number(formState.budgetMin) < 0)) errors.push({ name: 'budgetMin', message: 'Enter a valid amount (numbers only).' })
+  if (formState.budgetMax?.trim() && (!moneyPattern.test(formState.budgetMax.trim()) || Number(formState.budgetMax) < 0)) errors.push({ name: 'budgetMax', message: 'Enter a valid amount (numbers only).' })
+  if (formState.budgetMin?.trim() && formState.budgetMax?.trim() && moneyPattern.test(formState.budgetMin.trim()) && moneyPattern.test(formState.budgetMax.trim()) && Number(formState.budgetMin) > Number(formState.budgetMax)) errors.push({ name: 'budgetMax', message: 'Maximum budget must be higher.' })
   if (!formState.agreeToTerms) errors.push({ name: 'agreeToTerms', message: 'Agree to the terms to post your job.' })
   return errors
 }
@@ -91,6 +93,53 @@ function snapshot(formState: JobState | Partial<JobState>): Partial<JobState> {
 
 function savePendingJob(formState: JobState | Partial<JobState>) {
   sessionStorage.setItem(PENDING_JOB_KEY, JSON.stringify(snapshot(formState)))
+}
+
+const MAX_ATTACHMENTS = 5
+const MAX_TOTAL_BYTES = 5 * 1024 * 1024
+
+function onFilesChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  const allowed = files.filter((file) => file.type.startsWith('image/'))
+
+  if (files.length !== allowed.length) {
+    notice.value = { title: 'Images only', description: 'Only image attachments are supported right now.', color: 'error' }
+  }
+
+  const withinCount = allowed.slice(0, MAX_ATTACHMENTS)
+  let total = 0
+  const withinSize: File[] = []
+  for (const file of withinCount) {
+    total += file.size
+    if (total > MAX_TOTAL_BYTES) {
+      notice.value = { title: 'Attachments too large', description: 'Total attachment size must be 5 MB or less.', color: 'error' }
+      break
+    }
+    withinSize.push(file)
+  }
+
+  selectedFiles.value = withinSize
+  if (withinSize.length === allowed.length && total <= MAX_TOTAL_BYTES) {
+    notice.value = null
+  }
+  input.value = ''
+}
+
+async function uploadSelectedFiles() {
+  if (!selectedFiles.value.length) return []
+  const totalBytes = selectedFiles.value.reduce((sum, file) => sum + file.size, 0)
+  if (selectedFiles.value.length > MAX_ATTACHMENTS) throw new Error('You can upload up to 5 images.')
+  if (totalBytes > MAX_TOTAL_BYTES) throw new Error('Total attachment size must be 5 MB or less.')
+
+  const body = new FormData()
+  for (const file of selectedFiles.value) body.append('files', file)
+
+  const result = await $fetch<{ files: Array<{ name: string; url: string; mimeType: string; sizeBytes: number }> }>('/api/uploads', {
+    method: 'POST',
+    body,
+  })
+  return result.files
 }
 
 function restorePendingJob() {
@@ -133,6 +182,8 @@ async function onSubmit(event: FormSubmitEvent<JobState>) {
       return
     }
 
+    const attachments = await uploadSelectedFiles()
+
     await $fetch('/api/jobs', {
       method: 'POST',
       body: {
@@ -143,11 +194,13 @@ async function onSubmit(event: FormSubmitEvent<JobState>) {
         budgetMinCents: dollarsToCents(formState.budgetMin),
         budgetMaxCents: dollarsToCents(formState.budgetMax),
         preferredTiming: formState.preferredTiming || undefined,
+        attachments,
       },
     })
 
     sessionStorage.removeItem(PENDING_JOB_KEY)
     Object.assign(state, emptyState())
+    selectedFiles.value = []
     emit('posted')
   }
   catch (error) {
@@ -190,10 +243,13 @@ onMounted(async () => { restorePendingJob(); await refreshVerification() })
         </div>
 
         <UFormField name="description" label="What needs doing?" help="Include measurements, symptoms, materials, access needs, desired outcome." required><UTextarea v-model="state.description" name="description" class="w-full" :rows="props.compact ? 4 : 6" placeholder="Describe the work clearly so pros can quote accurately." /></UFormField>
-        <UFormField name="photos" label="Photos or video" hint="Optional" help="Clear photos help pros quote accurately. Photo storage + upload will connect separately."><UInput type="file" name="photos" accept="image/*,video/*" multiple class="w-full" /></UFormField>
+        <UFormField name="photos" label="Photos" hint="Optional" help="Add up to 5 images. Total size up to 5 MB. Clear photos help pros quote accurately.">
+          <UInput type="file" name="photos" accept="image/*" multiple class="w-full" @change="onFilesChange" />
+          <p v-if="selectedFiles.length" class="mt-2 text-xs text-muted">{{ selectedFiles.length }} file{{ selectedFiles.length === 1 ? '' : 's' }} selected: {{ selectedFiles.map((file) => file.name).join(', ') }}</p>
+        </UFormField>
         <UFormField name="location" label="Location" help="Share only what’s needed for local matching." required><UInput v-model="state.location" name="location" placeholder="City, ZIP, or address" icon="i-lucide-map-pin" class="w-full" /></UFormField>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2"><UFormField name="budgetMin" label="Minimum budget" hint="Optional"><UInput v-model="state.budgetMin" name="budgetMin" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 200" class="w-full" /></UFormField><UFormField name="budgetMax" label="Maximum budget" hint="Optional"><UInput v-model="state.budgetMax" name="budgetMax" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 600" class="w-full" /></UFormField></div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2"><UFormField name="budgetMin" label="Minimum budget" hint="Optional"><UInput v-model="state.budgetMin" name="budgetMin" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 200" pattern="^\d+(\.\d{1,2})?$" class="w-full" /></UFormField><UFormField name="budgetMax" label="Maximum budget" hint="Optional"><UInput v-model="state.budgetMax" name="budgetMax" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 600" pattern="^\d+(\.\d{1,2})?$" class="w-full" /></UFormField></div>
 
         <UCheckbox v-model="state.agreeToTerms" name="agreeToTerms" required><template #label>Agree to TheLocalPro’s <NuxtLink to="/terms" class="underline">Terms</NuxtLink> + community standards.</template></UCheckbox>
 

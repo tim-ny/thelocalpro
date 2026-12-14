@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { useDb } from '../db'
-import { jobs, users } from '../db/schema'
+import { jobAttachments, jobs, users } from '../db/schema'
 import { createJobSchema } from '../../shared/schemas/job'
 import { enforceRateLimit } from '../utils/rate-limit'
 
@@ -29,21 +29,42 @@ export default defineEventHandler(async (event) => {
 
   let inserted: typeof jobs.$inferSelect | undefined
   try {
-    const rows = await db
-      .insert(jobs)
-      .values({
-        customerId,
-        title: parsed.data.title,
-        categorySlug: parsed.data.categorySlug?.trim() || null,
-        description: parsed.data.description,
-        location: parsed.data.location,
-        budgetMinCents: parsed.data.budgetMinCents ?? null,
-        budgetMaxCents: parsed.data.budgetMaxCents ?? null,
-        preferredTiming: parsed.data.preferredTiming?.trim() || null,
-        status: 'active',
-      })
-      .returning()
-    inserted = rows[0]
+    const attachments = (parsed.data.attachments ?? []).filter((file) =>
+      file.url.startsWith('/uploads/jobs/'),
+    )
+
+    inserted = await db.transaction(async (tx) => {
+      const rows = await tx
+        .insert(jobs)
+        .values({
+          customerId,
+          title: parsed.data.title,
+          categorySlug: parsed.data.categorySlug?.trim() || null,
+          description: parsed.data.description,
+          location: parsed.data.location,
+          budgetMinCents: parsed.data.budgetMinCents ?? null,
+          budgetMaxCents: parsed.data.budgetMaxCents ?? null,
+          preferredTiming: parsed.data.preferredTiming?.trim() || null,
+          status: 'active',
+        })
+        .returning()
+      const job = rows[0]
+      if (!job) return undefined
+
+      if (attachments.length) {
+        await tx.insert(jobAttachments).values(
+          attachments.map((file) => ({
+            jobId: job.id,
+            name: file.name,
+            url: file.url,
+            mimeType: file.mimeType,
+            sizeBytes: file.sizeBytes,
+          })),
+        )
+      }
+
+      return job
+    })
   }
   catch (error) {
     console.error('[jobs] failed to create job', error)
@@ -57,6 +78,9 @@ export default defineEventHandler(async (event) => {
       ...inserted,
       createdAt: inserted.createdAt.toISOString(),
       updatedAt: inserted.updatedAt.toISOString(),
+      attachments: (parsed.data.attachments ?? [])
+        .filter((file) => file.url.startsWith('/uploads/jobs/'))
+        .map((file) => ({ id: '', ...file })),
     },
   }
 })

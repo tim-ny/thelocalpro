@@ -24,6 +24,7 @@
     "@nuxt/fonts": "^1.2.2",
     "@nuxt/image": "^2.2.1",
     "@nuxt/ui": "^4.13.1",
+    "dayjs": "^1.11.23",
     "drizzle-orm": "^0.45.4",
     "nuxt": "^4.7.1",
     "nuxt-auth-utils": "^0.6.4",
