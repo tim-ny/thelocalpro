@@ -42,7 +42,17 @@ const highlights = proFeatures.slice(0, 9)
       orientation="horizontal"
       class="mx-auto max-w-5xl"
     >
-      <NuxtImg :src="heroImage" alt="Man reviews blueprints at construction site" width="1200" height="900" class="aspect-[4/3] w-full rounded-md object-cover" />
+      <NuxtImg
+        :src="heroImage"
+        alt="Man reviews blueprints at construction site"
+        width="1200"
+        height="900"
+        sizes="sm:100vw lg:50vw"
+        class="aspect-[4/3] w-full rounded-md object-cover"
+        loading="eager"
+        fetchpriority="high"
+        preload
+      />
     </UPageHero>
 
     <UAlert

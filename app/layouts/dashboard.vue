@@ -24,6 +24,7 @@ const route = useRoute()
       </UContainer>
     </header>
     <main id="main" class="pb-4 lg:pb-8"><slot /></main>
+    <DashboardJobPostModal />
     <AppFooter />
   </div>
 </template>

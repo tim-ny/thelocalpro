@@ -2,6 +2,11 @@
 const showSplash = ref(true)
 
 onMounted(() => {
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduceMotion) {
+    showSplash.value = false
+    return
+  }
   window.setTimeout(() => { showSplash.value = false }, 450)
 })
 </script>

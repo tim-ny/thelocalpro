@@ -48,7 +48,17 @@ useHead({
       orientation="horizontal"
       class="mx-auto max-w-5xl"
     >
-      <NuxtImg :src="category.image" :alt="category.imageAlt" width="800" height="600" sizes="sm:100vw lg:50vw" class="aspect-[4/3] w-full rounded-md object-cover" />
+      <NuxtImg
+        :src="category.image"
+        :alt="category.imageAlt"
+        width="800"
+        height="600"
+        sizes="sm:100vw lg:50vw"
+        class="aspect-[4/3] w-full rounded-md object-cover"
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
+      />
     </UPageHero>
 
     <section class="mx-auto mt-12 max-w-5xl" aria-labelledby="what-to-check">

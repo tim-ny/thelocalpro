@@ -6,6 +6,7 @@ useSeoMeta({ title: 'Inbox', description: 'Conversations with verified service p
 
 const { user } = useUserSession()
 const currentUserId = computed(() => user.value?.id || '')
+const { open: openPostJobModal } = usePostJobModal()
 
 const { data, pending, error, refresh } = await useAsyncData<{ conversations: InboxConversation[] }>('customer-inbox', () => $fetch('/api/inbox'))
 const conversations = computed(() => data.value?.conversations ?? [])
@@ -69,7 +70,7 @@ watch(conversations, (list) => {
 
     <UCard class="overflow-hidden" :ui="{ body: 'p-0' }">
       <div v-if="pending" class="space-y-3 p-4"><USkeleton v-for="n in 4" :key="n" class="h-16 w-full" /></div>
-      <UEmpty v-else-if="!conversations.length" icon="i-lucide-inbox" title="No pros have quoted yet" description="When verified pros respond to your jobs, conversations will appear here." :actions="[{ label: 'Post a job', to: '/post-job' }]" class="p-6" />
+      <UEmpty v-else-if="!conversations.length" icon="i-lucide-inbox" title="No pros have quoted yet" description="When verified pros respond to your jobs, conversations will appear here." :actions="[{ label: 'Post a job', onClick: openPostJobModal }]" class="p-6" />
       <div v-else class="grid min-h-[32rem] lg:grid-cols-[18rem_minmax(0,1fr)]">
         <!-- Conversation list. Mobile shows list OR thread, never both. -->
         <aside :class="mobileThread ? 'hidden lg:block' : 'block'" class="border-default lg:border-r" aria-label="Conversations">

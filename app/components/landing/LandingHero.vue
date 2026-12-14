@@ -41,6 +41,7 @@ import { heroContent } from '../../data/landing'
           sizes="sm:100vw lg:80vw"
           class="aspect-[4/3] w-full rounded-md object-cover sm:aspect-[16/9]"
           loading="eager"
+          fetchpriority="high"
           preload
         />
       </div>

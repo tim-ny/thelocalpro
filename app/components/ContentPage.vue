@@ -32,6 +32,9 @@ withDefaults(
         height="900"
         sizes="sm:100vw lg:50vw"
         class="aspect-[4/3] w-full rounded-md object-cover"
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
       />
       <span v-else-if="icon" class="mx-auto flex size-16 items-center justify-center rounded-md bg-primary/10 text-primary">
         <UIcon :name="icon" class="size-8" aria-hidden="true" />

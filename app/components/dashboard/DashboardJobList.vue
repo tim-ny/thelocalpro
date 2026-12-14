@@ -11,6 +11,7 @@ const props = withDefaults(
     emptyIcon?: string
     actionTo?: string
     actionLabel?: string
+    actionClick?: () => void
   }>(),
   {
     jobs: () => [],
@@ -18,7 +19,14 @@ const props = withDefaults(
     emptyIcon: 'i-lucide-inbox',
     actionTo: '/post-job',
     actionLabel: 'Post a job',
+    actionClick: undefined,
   },
+)
+
+const emptyActions = computed(() =>
+  props.actionClick
+    ? [{ label: props.actionLabel, onClick: props.actionClick }]
+    : [{ label: props.actionLabel, to: props.actionTo }],
 )
 
 const timingLabels: Record<string, string> = {
@@ -100,7 +108,7 @@ function postedLabel(value: string): string {
       :icon="props.emptyIcon"
       :title="`No ${props.title.toLowerCase()} yet`"
       :description="props.emptyDescription"
-      :actions="[{ label: props.actionLabel, to: props.actionTo }]"
+      :actions="emptyActions"
     />
   </UCard>
 

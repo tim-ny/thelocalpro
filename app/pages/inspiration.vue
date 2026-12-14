@@ -22,7 +22,16 @@ const inspiration = [
 
     <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <UCard v-for="(item, index) in inspiration" :key="`${item.title}-${index}`" class="overflow-hidden" :ui="{ body: 'p-0' }">
-        <NuxtImg :src="unsplashUrl(item.id, 800, 600)" :alt="item.alt" width="800" height="600" class="aspect-[4/3] w-full object-cover" />
+        <NuxtImg
+          :src="unsplashUrl(item.id, 800, 600)"
+          :alt="item.alt"
+          width="800"
+          height="600"
+          sizes="sm:100vw md:50vw lg:33vw"
+          class="aspect-[4/3] w-full object-cover"
+          loading="lazy"
+          decoding="async"
+        />
         <div class="p-5">
           <UBadge color="neutral" variant="subtle">{{ item.category }}</UBadge>
           <h2 class="mt-3 font-semibold text-highlighted">{{ item.title }}</h2>
