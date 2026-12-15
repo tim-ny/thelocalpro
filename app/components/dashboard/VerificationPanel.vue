@@ -57,12 +57,44 @@ async function verifyPhone() {
 
 <template>
   <UCard v-if="!emailVerified || !phoneVerified" class="mb-5" variant="subtle">
-    <div class="flex items-start gap-3"><UIcon name="i-lucide-shield-alert" class="mt-0.5 size-5 shrink-0 text-primary" /><div class="min-w-0 flex-1"><h2 class="font-semibold text-highlighted">Verify your contact details</h2><p class="mt-1 text-sm text-muted">Verification protects your account and job communications. Required verification must be completed before sensitive account actions.</p></div></div>
+    <div class="space-y-3">
+      <div class="flex flex-col gap-3 rounded-md border border-default bg-default p-4 sm:flex-row sm:items-start sm:justify-between">
+        <div class="flex min-w-0 items-start gap-3">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+            <UIcon name="i-lucide-mail-check" class="size-4" aria-hidden="true" />
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="font-medium text-highlighted">Email verification</p>
+              <UBadge :color="emailVerified ? 'success' : 'warning'" variant="subtle">{{ emailVerified ? 'Verified' : 'Pending' }}</UBadge>
+            </div>
+            <p class="mt-1 text-sm text-muted">Verify your email address to secure account recovery and job updates.</p>
+          </div>
+        </div>
+        <UButton v-if="!emailVerified" label="Send verification email" size="sm" class="shrink-0" :loading="emailSending" :disabled="emailSending" @click="resendEmail" />
+      </div>
 
-    <div class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
-      <div class="rounded-md border border-default p-4"><div class="flex items-center gap-2"><UIcon name="i-lucide-mail-check" class="size-4 text-primary" /><p class="font-medium">Email</p><UBadge :color="emailVerified ? 'success' : 'warning'" variant="subtle">{{ emailVerified ? 'Verified' : 'Pending' }}</UBadge></div><p class="mt-2 text-sm text-muted">Verify your email address and secure account recovery.</p><UButton v-if="!emailVerified" label="Send verification email" size="sm" class="mt-3" :loading="emailSending" :disabled="emailSending" @click="resendEmail" /></div>
-
-      <div class="rounded-md border border-default p-4"><div class="flex items-center gap-2"><UIcon name="i-lucide-phone" class="size-4 text-primary" /><p class="font-medium">Phone</p><UBadge :color="phoneVerified ? 'success' : 'warning'" variant="subtle">{{ phoneVerified ? 'Verified' : 'Pending' }}</UBadge></div><p class="mt-2 text-sm text-muted">{{ phone || 'Add a phone number' }}</p><UButton v-if="!phoneVerified" label="Send code" size="sm" class="mt-3" :loading="phoneSending" :disabled="phoneSending || !phone" @click="sendPhoneCode" /><div v-if="!phoneVerified" class="mt-3 flex gap-2"><UInput v-model="phoneCode" name="phoneCode" placeholder="6-digit code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" /><UButton label="Verify" size="sm" :loading="phoneVerifying" :disabled="phoneVerifying || phoneCode.trim().length !== 6" @click="verifyPhone" /></div></div>
+      <div class="rounded-md border border-default bg-default p-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="flex min-w-0 items-start gap-3">
+            <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+              <UIcon name="i-lucide-phone" class="size-4" aria-hidden="true" />
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <p class="font-medium text-highlighted">Phone verification</p>
+                <UBadge :color="phoneVerified ? 'success' : 'warning'" variant="subtle">{{ phoneVerified ? 'Verified' : 'Pending' }}</UBadge>
+              </div>
+              <p class="mt-1 text-sm text-muted">{{ phone || 'Add a phone number in your profile first.' }}</p>
+            </div>
+          </div>
+          <UButton v-if="!phoneVerified" label="Send code" size="sm" class="shrink-0" :loading="phoneSending" :disabled="phoneSending || !phone" @click="sendPhoneCode" />
+        </div>
+        <div v-if="!phoneVerified" class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <UInput v-model="phoneCode" name="phoneCode" placeholder="6-digit code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" class="sm:max-w-xs" />
+          <UButton label="Verify code" size="sm" :loading="phoneVerifying" :disabled="phoneVerifying || phoneCode.trim().length !== 6" @click="verifyPhone" />
+        </div>
+      </div>
     </div>
 
     <UAlert v-if="message" :title="message.title" :description="message.description" :color="message.color" variant="subtle" class="mt-4" />

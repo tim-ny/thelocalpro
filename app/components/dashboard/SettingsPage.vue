@@ -4,15 +4,13 @@ import type { DashboardResponse } from '../../../shared/types/dashboard'
 type SettingsSection = 'profile' | 'notifications' | 'security' | 'appearance' | 'job-preferences' | 'help' | 'support' | 'accessibility'
 
 const route = useRoute()
-const { clear, user } = useUserSession()
+const { clear, user, fetch: refreshSession } = useUserSession()
 const { open: openPostJobModal } = usePostJobModal()
 
 const settingsGroups = [
   { title: 'Personal', items: [
     { label: 'Profile', value: 'profile', icon: 'i-lucide-user' },
     { label: 'Appearance', value: 'appearance', icon: 'i-lucide-palette' },
-  ] },
-  { title: 'Account', items: [
     { label: 'Job preferences', value: 'job-preferences', icon: 'i-lucide-sliders-horizontal' },
     { label: 'Security', value: 'security', icon: 'i-lucide-shield-check' },
   ] },
@@ -32,10 +30,116 @@ const { data } = useNuxtData<DashboardResponse>('customer-dashboard')
 const profile = computed(() => data.value?.profile)
 const stats = computed(() => data.value?.stats ?? { active: 0, quoted: 0, inProgress: 0, unreadMessages: 0 })
 const displayName = computed(() => profile.value?.name || profile.value?.email || user.value?.email || 'Your account')
-const memberSince = computed(() => profile.value?.memberSince ? new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date(profile.value.memberSince)) : 'Recently')
 
 function menuItems(items: { label: string; value: string; icon: string }[]) { return items.map(item => ({ ...item, to: `/settings/${item.value}`, active: section.value === item.value })) }
 async function logout() { await clear(); await navigateTo('/login') }
+
+const savingProfile = ref(false)
+const profileNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
+const profileState = reactive({ name: '', location: '', phone: '' })
+
+watch(profile, (value) => {
+  if (!value) return
+  if (!profileState.name && !profileState.location && !profileState.phone) {
+    profileState.name = value.name || ''
+    profileState.location = value.location || ''
+    profileState.phone = value.phone || ''
+  }
+}, { immediate: true })
+
+async function saveProfile() {
+  savingProfile.value = true
+  profileNotice.value = null
+  try {
+    await $fetch('/api/profile', { method: 'PATCH', body: { name: profileState.name, location: profileState.location, phone: profileState.phone } })
+    await refreshNuxtData('customer-dashboard')
+    await refreshSession()
+    profileNotice.value = { color: 'success', title: 'Profile saved', description: 'Your details were updated.' }
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    profileNotice.value = { color: 'error', title: 'Could not save profile', description: err.data?.statusMessage || err.message || 'Please try again.' }
+  } finally { savingProfile.value = false }
+}
+
+const savingEmail = ref(false)
+const emailNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
+const emailState = reactive({ email: '', password: '' })
+watch(profile, (value) => { if (value && !emailState.email) emailState.email = value.email }, { immediate: true })
+
+async function changeEmail() {
+  savingEmail.value = true
+  emailNotice.value = null
+  try {
+    const result = await $fetch<{ email: string; emailVerificationSent: boolean; changed: boolean }>('/api/auth/change-email', { method: 'POST', body: { ...emailState } })
+    emailState.password = ''
+    await refreshNuxtData('customer-dashboard')
+    await refreshSession()
+    emailNotice.value = result.changed
+      ? { color: 'success', title: 'Email updated', description: result.emailVerificationSent ? 'We sent a verification link to your new email.' : 'Email updated. You can resend the verification link below.' }
+      : { color: 'success', title: 'Email unchanged', description: 'That is already your current email address.' }
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    emailNotice.value = { color: 'error', title: 'Could not update email', description: err.data?.statusMessage || err.message || 'Please try again.' }
+  } finally { savingEmail.value = false }
+}
+
+const savingPassword = ref(false)
+const passwordNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
+const passwordState = reactive({ currentPassword: '', newPassword: '', confirmPassword: '' })
+
+async function changePassword() {
+  savingPassword.value = true
+  passwordNotice.value = null
+  try {
+    await $fetch('/api/auth/change-password', { method: 'POST', body: { ...passwordState } })
+    passwordState.currentPassword = ''
+    passwordState.newPassword = ''
+    passwordState.confirmPassword = ''
+    passwordNotice.value = { color: 'success', title: 'Password updated', description: 'Your password has been changed.' }
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    passwordNotice.value = { color: 'error', title: 'Could not update password', description: err.data?.statusMessage || err.message || 'Please try again.' }
+  } finally { savingPassword.value = false }
+}
+
+async function onAvatarSaved() {
+  await refreshNuxtData('customer-dashboard')
+  await refreshSession()
+}
+
+type NotifPrefs = {
+  jobPostedEmail: boolean
+  jobPostedSms: boolean
+  quoteUpdatesEmail: boolean
+  quoteUpdatesSms: boolean
+  messagesEmail: boolean
+  messagesSms: boolean
+  remindersEmail: boolean
+  remindersSms: boolean
+  marketingEmail: boolean
+}
+const notifDefaults: NotifPrefs = {
+  jobPostedEmail: true,
+  jobPostedSms: false,
+  quoteUpdatesEmail: true,
+  quoteUpdatesSms: false,
+  messagesEmail: true,
+  messagesSms: false,
+  remindersEmail: true,
+  remindersSms: false,
+  marketingEmail: false,
+}
+const notifPrefs = ref<NotifPrefs>({ ...notifDefaults })
+onMounted(() => {
+  try {
+    const raw = localStorage.getItem('tlp-notif-prefs')
+    if (raw) notifPrefs.value = { ...notifDefaults, ...JSON.parse(raw) }
+  } catch {}
+  if (profile.value?.marketingOptIn) notifPrefs.value.marketingEmail = true
+})
+watch(notifPrefs, (v) => {
+  try { localStorage.setItem('tlp-notif-prefs', JSON.stringify(v)) } catch {}
+}, { deep: true })
 </script>
 
 <template>
@@ -45,12 +149,172 @@ async function logout() { await clear(); await navigateTo('/login') }
     <DashboardMobileSettingsNav :section="String(route.params.section || '')" />
 
     <div class="grid gap-5 md:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside class="hidden space-y-5 border-default md:block md:border-r md:pr-4" aria-label="Settings sections"><div v-for="group in settingsGroups" :key="group.title"><h3 class="mb-2 px-2 text-xs font-semibold text-muted">{{ group.title }}</h3><UNavigationMenu :items="menuItems(group.items)" orientation="vertical" class="-mx-1" /></div></aside>
+      <aside class="hidden space-y-5 border-default md:block md:border-r md:pr-4" aria-label="Settings sections">
+        <div v-for="group in settingsGroups" :key="group.title">
+          <h3 class="mb-2 px-2 text-xs font-semibold text-muted">{{ group.title }}</h3>
+          <UNavigationMenu :items="menuItems(group.items)" orientation="vertical" class="-mx-1" />
+        </div>
+      </aside>
 
       <div class="min-w-0" :class="route.params.section ? 'block' : 'hidden md:block'">
-        <div v-if="section === 'profile'"><div class="flex items-center gap-4"><UAvatar :src="profile?.avatar || undefined" :alt="displayName" size="lg" /><p class="truncate text-sm text-muted">{{ profile?.email }}</p></div><dl class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2"><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Email</dt><dd class="mt-1 break-all text-sm">{{ profile?.email }}</dd><UBadge class="mt-2" :color="profile?.emailVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.emailVerified ? 'Verified' : 'Verification pending' }}</UBadge></div><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Phone</dt><dd class="mt-1 text-sm">{{ profile?.phone || 'Not added' }}</dd><UBadge class="mt-2" :color="profile?.phoneVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.phoneVerified ? 'Verified' : 'Verification pending' }}</UBadge></div><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Location</dt><dd class="mt-1 text-sm">{{ profile?.location || 'Not added' }}</dd></div><div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Member since</dt><dd class="mt-1 text-sm">{{ memberSince }}</dd></div></dl><p class="mt-4 text-xs text-muted">Contact verification is checked when you post a job. Contact + profile editing isn’t connected yet.</p><div class="mt-5 flex flex-wrap gap-2"><UButton label="Post a job" @click="openPostJobModal" /><UButton to="/support" label="Support" variant="outline" color="neutral" /></div></div>
+        <div v-if="section === 'profile'" class="space-y-6">
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <DashboardProfileAvatarUploader :avatar="profile?.avatar" :name="displayName" @saved="onAvatarSaved" />
+          </div>
 
-        <div v-else-if="section === 'notifications'" class="space-y-4"><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Inbox</p><p class="mt-1 text-sm text-muted">{{ stats.unreadMessages }} unread message<span v-if="stats.unreadMessages !== 1">s</span>.</p><UButton to="/inbox" label="Open inbox" icon="i-lucide-inbox" size="sm" class="mt-3" /></div><UCheckbox :model-value="profile?.marketingOptIn ?? false" disabled name="marketingOptIn" label="Product updates" description="Current marketing preference; editing will be added." /><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Essential notifications</p><p class="mt-1 text-sm text-muted">Account verification, job, message + booking notifications keep customers + pros informed.</p></div><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Optional reminders</p><p class="mt-1 text-sm text-muted">Maintenance, home-project + marketing preferences can be separated when those features are added.</p></div></div>
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <div class="flex items-center gap-2">
+              <UIcon name="i-lucide-user-round" class="size-4 text-primary" aria-hidden="true" />
+              <h3 class="font-semibold text-highlighted">Basic information</h3>
+            </div>
+            <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <UFormField label="Full name" name="name" required>
+                <UInput v-model="profileState.name" icon="i-lucide-user" placeholder="Your name" class="w-full" />
+              </UFormField>
+              <UFormField label="Phone number" name="phone">
+                <UInput v-model="profileState.phone" icon="i-lucide-phone" placeholder="+254 712 345 678" class="w-full" />
+              </UFormField>
+              <UFormField label="Location" name="location" class="sm:col-span-2">
+                <UInput v-model="profileState.location" icon="i-lucide-map-pin" placeholder="City or area" class="w-full" />
+              </UFormField>
+            </div>
+            <div v-if="profileNotice" class="mt-4">
+              <UAlert :color="profileNotice.color" variant="subtle" :title="profileNotice.title" :description="profileNotice.description" />
+            </div>
+            <div class="mt-5 flex justify-end">
+              <UButton label="Save changes" icon="i-lucide-save" :loading="savingProfile" @click="saveProfile" />
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <div class="flex items-center gap-2">
+              <UIcon name="i-lucide-mail" class="size-4 text-primary" aria-hidden="true" />
+              <h3 class="font-semibold text-highlighted">Email address</h3>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Changing your email will require verification of the new address.</p>
+            <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <UFormField label="Email" name="email" required class="sm:col-span-2">
+                <UInput v-model="emailState.email" type="email" icon="i-lucide-mail" placeholder="you@example.com" class="w-full" />
+              </UFormField>
+              <UFormField label="Current password" name="emailPassword" required help="Required to confirm this change." class="sm:col-span-2">
+                <UInput v-model="emailState.password" type="password" icon="i-lucide-lock" placeholder="Enter your password" class="w-full" />
+              </UFormField>
+            </div>
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+              <UBadge :color="profile?.emailVerified ? 'success' : 'warning'" variant="subtle" :icon="profile?.emailVerified ? 'i-lucide-badge-check' : 'i-lucide-clock'">
+                {{ profile?.emailVerified ? 'Email verified' : 'Verification pending' }}
+              </UBadge>
+              <span class="text-xs text-muted">Current: {{ profile?.email }}</span>
+            </div>
+            <div v-if="emailNotice" class="mt-4">
+              <UAlert :color="emailNotice.color" variant="subtle" :title="emailNotice.title" :description="emailNotice.description" />
+            </div>
+            <div class="mt-5 flex justify-end">
+              <UButton label="Update email" icon="i-lucide-mail-check" color="neutral" variant="outline" :loading="savingEmail" @click="changeEmail" />
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <div class="flex items-center gap-2">
+              <UIcon name="i-lucide-key-round" class="size-4 text-primary" aria-hidden="true" />
+              <h3 class="font-semibold text-highlighted">Password</h3>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Use a strong password you don’t use elsewhere.</p>
+            <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <UFormField label="Current password" name="currentPassword" required class="sm:col-span-2">
+                <UInput v-model="passwordState.currentPassword" type="password" icon="i-lucide-lock" placeholder="Current password" class="w-full" />
+              </UFormField>
+              <UFormField label="New password" name="newPassword" required help="At least 8 characters.">
+                <UInput v-model="passwordState.newPassword" type="password" icon="i-lucide-lock-keyhole" placeholder="New password" class="w-full" />
+              </UFormField>
+              <UFormField label="Confirm new password" name="confirmPassword" required>
+                <UInput v-model="passwordState.confirmPassword" type="password" icon="i-lucide-lock-keyhole" placeholder="Confirm new password" class="w-full" />
+              </UFormField>
+            </div>
+            <div v-if="passwordNotice" class="mt-4">
+              <UAlert :color="passwordNotice.color" variant="subtle" :title="passwordNotice.title" :description="passwordNotice.description" />
+            </div>
+            <div class="mt-5 flex justify-end">
+              <UButton label="Update password" icon="i-lucide-shield-check" color="neutral" variant="outline" :loading="savingPassword" @click="changePassword" />
+            </div>
+          </div>
+        </div>
+
+        <div v-else-if="section === 'notifications'" class="space-y-5">
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <div class="flex items-center gap-2">
+              <UIcon name="i-lucide-bell-ring" class="size-4 text-primary" aria-hidden="true" />
+              <h3 class="font-semibold text-highlighted">Notification preferences</h3>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Choose how you want to be notified. Email is on by default for job updates.</p>
+          </div>
+
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <div class="flex items-start gap-3">
+              <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+                <UIcon name="i-lucide-briefcase" class="size-4" aria-hidden="true" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="font-medium text-highlighted">Job posted &amp; quote updates</p>
+                <p class="mt-1 text-sm text-muted">Get notified when your job is posted and when pros send quotes.</p>
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <UCheckbox v-model="notifPrefs.jobPostedEmail" label="Email" description="Job posted confirmation (default)" />
+                  <UCheckbox v-model="notifPrefs.jobPostedSms" label="SMS" description="Text message to your phone" />
+                  <UCheckbox v-model="notifPrefs.quoteUpdatesEmail" label="Quote email updates" description="When a pro sends a quote" />
+                  <UCheckbox v-model="notifPrefs.quoteUpdatesSms" label="Quote SMS updates" description="Text when a quote arrives" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <div class="flex items-start gap-3">
+              <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+                <UIcon name="i-lucide-message-square" class="size-4" aria-hidden="true" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="font-medium text-highlighted">Messages</p>
+                <p class="mt-1 text-sm text-muted">Stay on top of conversations with pros.</p>
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <UCheckbox v-model="notifPrefs.messagesEmail" label="Email" description="New message alerts" />
+                  <UCheckbox v-model="notifPrefs.messagesSms" label="SMS" description="Text for new messages" />
+                </div>
+                <p class="mt-3 text-xs text-muted">{{ stats.unreadMessages }} unread message<span v-if="stats.unreadMessages !== 1">s</span> in your inbox.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <div class="flex items-start gap-3">
+              <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+                <UIcon name="i-lucide-calendar-clock" class="size-4" aria-hidden="true" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="font-medium text-highlighted">Reminders</p>
+                <p class="mt-1 text-sm text-muted">Helpful reminders about your jobs and appointments.</p>
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <UCheckbox v-model="notifPrefs.remindersEmail" label="Email reminders" description="Job and appointment reminders" />
+                  <UCheckbox v-model="notifPrefs.remindersSms" label="SMS reminders" description="Text reminders" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <div class="flex items-start gap-3">
+              <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+                <UIcon name="i-lucide-megaphone" class="size-4" aria-hidden="true" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="font-medium text-highlighted">Promotions &amp; tips</p>
+                <p class="mt-1 text-sm text-muted">Occasional product updates, home tips, and offers.</p>
+                <div class="mt-4">
+                  <UCheckbox v-model="notifPrefs.marketingEmail" label="Promotional emails" description="Tips, offers, and product news" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div v-else-if="section === 'security'" class="space-y-3">
           <DashboardVerificationPanel
@@ -63,7 +327,7 @@ async function logout() { await clear(); await navigateTo('/login') }
           <div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Email verification</p><p class="text-sm text-muted">{{ profile?.emailVerified ? 'Contact email verified' : 'Verification pending' }}</p></div><UBadge :color="profile?.emailVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.emailVerified ? 'Verified' : 'Pending' }}</UBadge></div>
           <div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Phone verification</p><p class="text-sm text-muted">{{ profile?.phoneVerified ? 'Phone verified' : 'Verification pending' }}</p></div><UBadge :color="profile?.phoneVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.phoneVerified ? 'Verified' : 'Pending' }}</UBadge></div>
           <div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Session security</p><p class="text-sm text-muted">Secure sealed session cookies + authentication rate limiting.</p></div><UButton label="Log out" icon="i-lucide-log-out" variant="solid" color="error" @click="logout" /></div>
-          <div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Password</p><p class="text-sm text-muted">Dedicated reset + password change aren’t added; request support.</p></div><UButton to="/support" label="Request help" variant="outline" color="neutral" /></div>
+          <div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Password</p><p class="text-sm text-muted">Manage your password from your profile settings.</p></div><UButton to="/settings/profile" label="Manage in profile" variant="outline" color="neutral" /></div>
         </div>
 
         <div v-else-if="section === 'appearance'"><div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Theme</p><p class="text-sm text-muted">Light + dark mode.</p></div><UColorModeButton /></div></div>

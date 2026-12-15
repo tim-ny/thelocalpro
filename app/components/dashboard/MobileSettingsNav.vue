@@ -5,8 +5,6 @@ const settingsGroups = [
   { title: 'Personal', items: [
     { label: 'Profile', value: 'profile', icon: 'i-lucide-user' },
     { label: 'Appearance', value: 'appearance', icon: 'i-lucide-palette' },
-  ] },
-  { title: 'Account', items: [
     { label: 'Job preferences', value: 'job-preferences', icon: 'i-lucide-sliders-horizontal' },
     { label: 'Security', value: 'security', icon: 'i-lucide-shield-check' },
   ] },
