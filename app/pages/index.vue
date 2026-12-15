@@ -61,7 +61,7 @@ useHead({
     <LandingHowItWorksSection />
     <LandingCategoriesSection />
     <LandingTrustSafetySection />
-    <LandingForProsSection />
+    <LandingTestimonialsSection />
     <LandingCtaSection />
   </div>
 </template>

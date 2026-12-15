@@ -2,34 +2,46 @@
 @import '@nuxt/ui';
 
 /* ---------------------------------------------------------------------------
- * TheLocalPro design tokens
- * Premium neutral-first SaaS · dark-first with light parity · one accent
+ * TheLocalPro design tokens — Attio-inspired precision aesthetic
+ * Crisp light-first monochrome shell · electric blue data accent · hairline grids
  * ------------------------------------------------------------------------- */
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 :root {
-  /* Nuxt UI radius base — panels/inputs inherit scaled radii */
-  --ui-radius: 0.25rem;
+  --ui-radius: 0.5rem;
 
-  /* Layered soft shadow (elevated surfaces only) */
+  /* Whisper-quiet layered elevation */
+  --shadow-attio:
+    0 1px 2px rgba(16, 17, 18, 0.04),
+    0 8px 24px -4px rgba(16, 17, 18, 0.06),
+    0 24px 48px -12px rgba(16, 17, 18, 0.08);
+
   --shadow-soft:
     0 1px 0 rgba(255, 255, 255, 0.06) inset,
-    0 12px 24px rgba(0, 0, 0, 0.24),
-    0 32px 64px rgba(0, 0, 0, 0.18);
+    0 12px 24px rgba(0, 0, 0, 0.16),
+    0 32px 64px rgba(0, 0, 0, 0.12);
 }
 
-/* Light mode: use a darker accent shade for WCAG contrast on white. */
 .light {
-  --ui-primary: var(--ui-color-primary-800);
+  --ui-primary: var(--ui-color-primary-600);
   --ui-text-muted: var(--ui-color-neutral-600);
+}
+
+.dark {
+  --ui-primary: var(--ui-color-primary-500);
+  --shadow-attio:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 12px 28px -6px rgba(0, 0, 0, 0.45),
+    0 28px 56px -12px rgba(0, 0, 0, 0.35);
 }
 
 @layer base {
   :root {
-    color-scheme: dark light;
+    color-scheme: light dark;
   }
 
   .dark {
@@ -55,28 +67,34 @@
   }
 
   ::selection {
-    @apply bg-primary/25;
-  }
-
-  /* Visible keyboard focus everywhere */
-  :focus-visible {
-    outline: 2px solid var(--ui-primary);
-    outline-offset: 2px;
+    @apply bg-primary/20;
   }
 }
 
 @layer components {
-  /* Reusable elevated panel matching the card system */
   .panel {
-    @apply rounded-md border border-default bg-elevated;
-    box-shadow: var(--shadow-soft);
+    @apply rounded-xl border border-default bg-elevated;
+    box-shadow: var(--shadow-attio);
   }
 
   .section-padding {
     @apply px-4 py-16 md:px-6 md:py-24;
   }
 
-  /* Subtle top highlight on elevated surfaces */
+  /* Attio-style architectural coordinate grid background */
+  .attio-grid-bg {
+    background-image:
+      linear-gradient(to right, color-mix(in oklch, var(--ui-border) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklch, var(--ui-border) 55%, transparent) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .attio-mask-radial {
+    -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 20%, #000 35%, transparent 100%);
+    mask-image: radial-gradient(ellipse 75% 60% at 50% 20%, #000 35%, transparent 100%);
+  }
+
+  /* Subtle top specular hairline on elevated windows */
   .panel-highlight {
     @apply relative overflow-hidden;
   }
@@ -98,7 +116,6 @@
     transition-duration: 0.01ms !important;
   }
 }
-
 
 /* Login + registration forms: no mouse-driven accent changes. */
 @media (hover: hover) {

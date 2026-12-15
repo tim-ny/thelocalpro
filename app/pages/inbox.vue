@@ -74,7 +74,7 @@ watch(conversations, (list) => {
       <div v-else class="grid min-h-[32rem] lg:grid-cols-[18rem_minmax(0,1fr)]">
         <!-- Conversation list. Mobile shows list OR thread, never both. -->
         <aside :class="mobileThread ? 'hidden lg:block' : 'block'" class="border-default lg:border-r" aria-label="Conversations">
-          <div class="p-3"><UInput placeholder="Search conversations" icon="i-lucide-search" disabled aria-label="Search conversations" /></div>
+          <div class="p-3"><UInput placeholder="Search conversations" icon="i-lucide-search" disabled aria-label="Search conversations" class="w-full" /></div>
           <ul class="max-h-[32rem] overflow-y-auto overscroll-contain border-t border-default p-2 lg:border-t-0">
             <li v-for="conversation in conversations" :key="conversation.id"><button type="button" class="mt-1 w-full rounded-md p-3 text-left transition-colors first:mt-0" :class="selectedId === conversation.id ? 'bg-primary/10' : 'bg-transparent'" @click="openConversation(conversation.id)"><div class="flex items-start gap-3"><UAvatar :src="conversation.proAvatar || undefined" :alt="conversation.proName" size="sm" /><div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><p class="truncate text-sm font-semibold text-highlighted">{{ conversation.proName }}</p><UBadge v-if="conversation.unreadCount" color="primary" size="xs">{{ conversation.unreadCount }}</UBadge></div><p class="mt-0.5 truncate text-xs text-muted">{{ conversation.jobTitle }}</p><p class="mt-1 truncate text-xs text-muted">{{ conversation.lastMessageBody || quoteLabel(conversation.quoteStatus) + ' · ' + formatMoney(conversation.quoteAmount) }}</p></div></div></button></li>
           </ul>

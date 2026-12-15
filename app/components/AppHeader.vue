@@ -6,17 +6,13 @@ const { loggedIn } = useUserSession()
 const navItems: NavigationMenuItem[] = [
   { label: 'Find Pros', to: '/find-pros' },
   { label: 'Categories', to: '/categories' },
-  { label: 'How it works', to: '/#how-it-works' },
-  { label: 'For Pros', to: '/#for-pros' },
-  { label: 'Pricing', to: '/for-pros' },
-  { label: 'FAQ', to: '/support' },
-]
-
-const mobileItems: NavigationMenuItem[] = [
-  ...navItems,
-  { label: 'Trust & Safety', to: '/#trust-safety' },
+  { label: 'Post a Job', to: '/post-job' },
+  { label: 'Pricing', to: '/pricing' },
+  { label: 'For Pros', to: '/for-pros' },
   { label: 'Support', to: '/support' },
 ]
+
+const mobileItems: NavigationMenuItem[] = navItems
 
 const isScrolled = ref(false)
 
@@ -35,14 +31,18 @@ onMounted(() => {
     title="TheLocalPro"
     to="/"
     :toggle="{ color: 'neutral', variant: 'ghost' }"
-    :class="isScrolled ? 'shadow-sm' : ''"
-    class="transition-shadow duration-200"
+    :class="isScrolled ? 'border-b border-default bg-default/90 backdrop-blur-md' : 'border-b border-default/60 bg-default/80 backdrop-blur-sm'"
+    class="transition-colors duration-200"
   >
     <template #title>
       <AppMark />
     </template>
 
-    <UNavigationMenu :items="navItems" />
+    <UNavigationMenu
+      :items="navItems"
+      variant="link"
+      color="neutral"
+    />
 
     <template #right>
       <PwaInstallButton class="hidden sm:flex" />
@@ -54,6 +54,7 @@ onMounted(() => {
         label="Settings"
         color="neutral"
         variant="ghost"
+        size="sm"
         class="lg:hidden"
       />
       <UButton
@@ -62,21 +63,26 @@ onMounted(() => {
         label="Sign in"
         color="neutral"
         variant="ghost"
+        size="sm"
         class="hidden sm:inline-flex"
       />
       <UButton
         v-if="!loggedIn"
         to="/register"
-        label="Register"
-        icon="i-lucide-user-plus"
+        label="Start free"
+        color="primary"
+        variant="solid"
+        size="sm"
+        trailing-icon="i-lucide-arrow-right"
         class="hidden lg:inline-flex"
       />
       <UButton
         v-if="loggedIn"
         to="/active-jobs"
         label="Dashboard"
-        color="neutral"
-        variant="ghost"
+        color="primary"
+        variant="solid"
+        size="sm"
         icon="i-lucide-layout-dashboard"
         class="hidden sm:inline-flex"
       />
@@ -111,6 +117,7 @@ onMounted(() => {
           v-if="!loggedIn"
           to="/register"
           label="Create customer account"
+          color="primary"
           block
           :ui="{ trailingIcon: 'ms-0' }"
         />

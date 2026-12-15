@@ -46,7 +46,7 @@ onMounted(() => { if (token.value) verify(token.value) })
   <AuthShell title="Verify your email" description="Confirm your email address to secure your customer account and receive verification and job notifications.">
     <UForm class="space-y-4" :state="state" @submit="() => verify()">
       <UFormField name="token" label="Verification token" help="We opened your verification link automatically when possible.">
-        <UInput v-model="token" name="token" autocomplete="off" placeholder="Paste verification token" />
+        <UInput v-model="token" name="token" autocomplete="off" placeholder="Paste verification token" class="w-full" />
       </UFormField>
       <UButton type="submit" block label="Verify email" :loading="submitting" :disabled="submitting" :ui="{ trailingIcon: 'ms-0' }" />
     </UForm>

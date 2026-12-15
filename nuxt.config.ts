@@ -65,10 +65,10 @@ export default defineNuxtConfig({
     },
   },
 
-  // Dark-first premium SaaS aesthetic with light-mode parity (per design system).
+  // Crisp light-first Attio-inspired aesthetic with full dark-mode parity.
   colorMode: {
-    preference: 'dark',
-    fallback: 'dark',
+    preference: 'light',
+    fallback: 'light',
   },
 
   image: {

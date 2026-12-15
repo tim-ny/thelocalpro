@@ -47,10 +47,10 @@ async function onSubmit() {
     <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem]">
       <UCard :ui="{ body: 'p-5 sm:p-6' }">
         <UForm novalidate class="space-y-4" :state="state" :validate="validate" @submit="onSubmit">
-          <UFormField name="name" label="Name" required><UInput v-model="state.name" name="name" autocomplete="name" /></UFormField>
-          <UFormField name="email" label="Email" required><UInput v-model="state.email" name="email" type="email" autocomplete="email" /></UFormField>
-          <UFormField name="topic" label="Topic"><USelect v-model="state.topic" name="topic" :items="topicOptions" value-key="value" /></UFormField>
-          <UFormField name="message" label="Message" required><UTextarea v-model="state.message" name="message" :rows="7" /></UFormField>
+          <UFormField name="name" label="Name" required class="w-full"><UInput v-model="state.name" name="name" autocomplete="name" class="w-full" /></UFormField>
+          <UFormField name="email" label="Email" required class="w-full"><UInput v-model="state.email" name="email" type="email" autocomplete="email" class="w-full" /></UFormField>
+          <UFormField name="topic" label="Topic" class="w-full"><USelect v-model="state.topic" name="topic" :items="topicOptions" value-key="value" class="w-full" /></UFormField>
+          <UFormField name="message" label="Message" required class="w-full"><UTextarea v-model="state.message" name="message" :rows="7" class="w-full" /></UFormField>
           <UButton type="submit" block label="Send message" icon="i-lucide-send" :loading="submitting" :disabled="submitting" :ui="{ trailingIcon: 'ms-0' }" />
         </UForm>
         <UAlert v-if="notice" :title="notice.title" :description="notice.description" :color="notice.color" variant="subtle" class="mt-5" />
