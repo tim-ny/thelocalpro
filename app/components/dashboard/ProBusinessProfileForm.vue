@@ -15,10 +15,10 @@ const state = reactive({
   categoryId: undefined as number | undefined,
   description: '',
   locationId: undefined as number | undefined,
-  serviceAreaLocationIds: [] as number[],
   serviceRadiusKm: 5,
   serviceIds: [] as number[],
   website: '',
+  businessEmail: '',
   ownerName: '',
   ownerEmail: '',
   ownerPhone: '',
@@ -29,29 +29,18 @@ const selectedCategory = computed(() => categoryOptions.value.find(c => c.id ===
 const serviceOptions = computed(() => selectedCategory.value?.services ?? [])
 
 const locationQuery = ref('')
-const areaQuery = ref('')
 const debouncedLocationQuery = ref('')
-const debouncedAreaQuery = ref('')
 let locationTimer: ReturnType<typeof setTimeout> | undefined
-let areaTimer: ReturnType<typeof setTimeout> | undefined
 watch(locationQuery, (v) => { clearTimeout(locationTimer); locationTimer = setTimeout(() => { debouncedLocationQuery.value = v.trim() }, 300) })
-watch(areaQuery, (v) => { clearTimeout(areaTimer); areaTimer = setTimeout(() => { debouncedAreaQuery.value = v.trim() }, 300) })
 
 const { data: locationResults } = await useAsyncData(
   'pro-location-options',
   () => $fetch<{ locations: LocationOption[] }>('/api/locations', { query: { q: debouncedLocationQuery.value || undefined, limit: 10 } }),
   { watch: [debouncedLocationQuery], default: () => ({ locations: [] }) },
 )
-const { data: areaResults } = await useAsyncData(
-  'pro-area-options',
-  () => $fetch<{ locations: LocationOption[] }>('/api/locations', { query: { q: debouncedAreaQuery.value || undefined, limit: 10 } }),
-  { watch: [debouncedAreaQuery], default: () => ({ locations: [] }) },
-)
 const locationOptions = computed(() => locationResults.value?.locations ?? [])
-const areaOptions = computed(() => areaResults.value?.locations ?? [])
 
 const selectedLocation = ref<LocationOption | undefined>(undefined)
-const selectedAreas = ref<LocationOption[]>([])
 const locating = ref(false)
 
 watch(data, (value) => {
@@ -65,17 +54,15 @@ watch(data, (value) => {
     state.categoryId = state.categoryId ?? p.categoryId ?? undefined
     state.description = state.description || p.description || ''
     state.locationId = state.locationId ?? p.locationId ?? undefined
-    state.serviceAreaLocationIds = state.serviceAreaLocationIds.length ? state.serviceAreaLocationIds : (p.serviceAreaLocationIds || [])
     state.serviceIds = state.serviceIds.length ? state.serviceIds : (p.serviceIds || [])
     state.website = state.website || p.website || ''
+    state.businessEmail = state.businessEmail || p.businessEmail || ''
     if (p.location && !selectedLocation.value) selectedLocation.value = { id: p.locationId, name: p.location }
     if (p.serviceRadiusKm) state.serviceRadiusKm = p.serviceRadiusKm
-    if (Array.isArray(p.serviceAreas) && !selectedAreas.value.length) selectedAreas.value = p.serviceAreas
   }
 }, { immediate: true })
 
 watch(selectedLocation, (v) => { state.locationId = v?.id })
-watch(selectedAreas, (v) => { state.serviceAreaLocationIds = v.map(x => x.id).slice(0, 15) }, { deep: true })
 watch(() => state.categoryId, () => { state.serviceIds = state.serviceIds.filter(id => serviceOptions.value.some(s => s.id === id)) })
 
 const submitting = ref(false)
@@ -88,7 +75,6 @@ function validate(s: any): FormError[] {
   if (!s.locationId) errors.push({ name: 'locationId', message: 'Select a business location.' })
   if (!s.serviceIds?.length) errors.push({ name: 'serviceIds', message: 'Select at least one specialization.' })
   if ((s.serviceIds?.length || 0) > 10) errors.push({ name: 'serviceIds', message: 'Select up to 10 specializations.' })
-  if ((s.serviceAreaLocationIds?.length || 0) > 15) errors.push({ name: 'serviceAreaLocationIds', message: 'Select up to 15 service areas.' })
   if (!s.ownerName?.trim()) errors.push({ name: 'ownerName', message: 'Contact name is required.' })
   if (!s.ownerEmail?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.ownerEmail)) errors.push({ name: 'ownerEmail', message: 'Valid contact email is required.' })
   if (!s.ownerPhone?.trim()) errors.push({ name: 'ownerPhone', message: 'Contact phone is required.' })
@@ -132,7 +118,7 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
       <div v-if="props.mode === 'onboarding'" class="mb-8">
         <p class="text-sm font-medium text-primary">Service provider onboarding</p>
         <h1 class="mt-2 text-3xl font-semibold tracking-tight text-highlighted sm:text-4xl">Set up your business profile</h1>
-        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">Just the essentials to get started. You can add verification and more details later in settings.</p>
+        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">Just the essentials to get started. You can add more details later in settings.</p>
       </div>
 
       <UCard v-if="pending"><USkeleton class="h-64 w-full" /></UCard>
@@ -144,7 +130,10 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
             <UFormField label="Business name" name="businessName" required class="sm:col-span-2">
               <UInput v-model="state.businessName" icon="i-lucide-building-2" placeholder="Acme Plumbing Services" class="w-full" />
             </UFormField>
-            <UFormField label="Website (optional)" name="website" class="sm:col-span-2">
+            <UFormField label="Business email (optional)" name="businessEmail">
+              <UInput v-model="state.businessEmail" type="email" icon="i-lucide-mail" placeholder="hello@yourbusiness.com" class="w-full" />
+            </UFormField>
+            <UFormField label="Website (optional)" name="website">
               <UInput v-model="state.website" icon="i-lucide-globe" placeholder="https://yourbusiness.com" class="w-full" />
             </UFormField>
             <UFormField label="Business description" name="description" class="sm:col-span-2">
@@ -168,7 +157,7 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
         <UCard variant="outline">
           <template #header>
             <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2"><UIcon name="i-lucide-map-pin" class="size-4 text-primary" /><h2 class="font-semibold text-highlighted">Location & service areas</h2></div>
+              <div class="flex items-center gap-2"><UIcon name="i-lucide-map-pin" class="size-4 text-primary" /><h2 class="font-semibold text-highlighted">Location & coverage</h2></div>
               <UButton type="button" label="Use my location" icon="i-lucide-locate-fixed" color="neutral" variant="ghost" size="xs" :loading="locating" @click="detectLocation" />
             </div>
           </template>
@@ -176,11 +165,8 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
             <UFormField label="Business location" name="locationId" required class="sm:col-span-2">
               <UInputMenu v-model="selectedLocation" v-model:query="locationQuery" :items="locationOptions" label-key="name" ignore-filter placeholder="Search town, postcode, or area" icon="i-lucide-map-pin" class="w-full" />
             </UFormField>
-            <UFormField label="Service areas" name="serviceAreaLocationIds" help="Select up to 15 locations you serve." class="sm:col-span-2">
-              <UInputMenu v-model="selectedAreas" v-model:query="areaQuery" :items="areaOptions" label-key="name" ignore-filter multiple placeholder="Search and add service areas" icon="i-lucide-map" class="w-full" />
-            </UFormField>
 
-            <UFormField label="Job radius (km)" name="serviceRadiusKm" help="Default 5 km. Jobs within this radius from your business location are shown first." class="sm:col-span-2">
+            <UFormField label="Job radius (km)" name="serviceRadiusKm" help="Default 5 km. Jobs within this radius from your business location are eligible." class="sm:col-span-2">
               <div class="space-y-3">
                 <div class="flex items-center justify-between gap-3">
                   <input v-model.number="state.serviceRadiusKm" type="range" min="1" max="100" step="1" class="w-full accent-[var(--ui-primary)]">

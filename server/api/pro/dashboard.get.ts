@@ -28,7 +28,6 @@ export default defineEventHandler(async (event) => {
   const [profile] = await db.select().from(spProfiles).where(eq(spProfiles.userId, userId)).limit(1)
 
   let category: { id: number; name: string; slug: string } | null = null
-  let serviceAreaNames: string[] = []
   let businessCoords: { lat: number; lng: number } | null = null
   if (profile?.categoryId) {
     category = (await db.select({ id: workCategories.id, name: workCategories.name, slug: workCategories.slug }).from(workCategories).where(eq(workCategories.id, profile.categoryId)).limit(1))[0] || null
@@ -37,12 +36,6 @@ export default defineEventHandler(async (event) => {
     const loc = (await db.select({ latitude: locations.latitude, longitude: locations.longitude }).from(locations).where(eq(locations.id, profile.locationId)).limit(1))[0]
     if (loc) businessCoords = { lat: Number(loc.latitude), lng: Number(loc.longitude) }
   }
-  const areaIds = safeJsonNumberArray(profile?.serviceAreaLocationIds)
-  if (areaIds.length) {
-    const areas = await db.select({ name: locations.name }).from(locations).where(inArray(locations.id, areaIds))
-    serviceAreaNames = areas.map(a => a.name)
-  }
-  const allowedLocations = [...new Set([profile?.location, ...serviceAreaNames].filter(Boolean) as string[])]
   const radiusKm = profile?.serviceRadiusKm ?? 5
 
   let eligibleJobs: any[] = []
@@ -64,14 +57,11 @@ export default defineEventHandler(async (event) => {
       const coordMap = new Map(locRows.map(l => [l.name, { lat: Number(l.latitude), lng: Number(l.longitude) }]))
       eligibleJobs = candidates.filter((job) => {
         const coords = job.location ? coordMap.get(job.location) : undefined
-        if (!coords) {
-          // Fallback to explicit service area names if we can't resolve coords.
-          return allowedLocations.includes(job.location || '')
-        }
+        if (!coords) return job.location === profile?.location
         return haversineKm(businessCoords!.lat, businessCoords!.lng, coords.lat, coords.lng) <= radiusKm
       }).slice(0, 50)
     } else {
-      eligibleJobs = candidates.filter(job => allowedLocations.includes(job.location || '')).slice(0, 50)
+      eligibleJobs = candidates.filter(job => job.location === profile?.location).slice(0, 50)
     }
   }
 

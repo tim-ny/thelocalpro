@@ -147,11 +147,11 @@ export const spProfiles = pgTable(
     description: text('description'),
     locationId: integer('location_id').references(() => locations.id, { onDelete: 'set null' }),
     location: varchar('location', { length: 255 }).notNull(),
-    serviceAreaLocationIds: text('service_area_location_ids').notNull().default('[]'), // JSON number[]
     serviceRadiusKm: integer('service_radius_km').notNull().default(5),
     serviceIds: text('service_ids').notNull().default('[]'), // JSON number[] (specializations/services)
     yearsInBusiness: integer('years_in_business'),
     website: varchar('website', { length: 255 }),
+    businessEmail: varchar('business_email', { length: 320 }),
     ownerName: varchar('owner_name', { length: 180 }).notNull(),
     ownerEmail: varchar('owner_email', { length: 320 }).notNull(),
     ownerPhone: varchar('owner_phone', { length: 50 }).notNull(),

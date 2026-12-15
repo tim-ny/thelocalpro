@@ -29,12 +29,6 @@ export default defineEventHandler(async (event) => {
     : []
   if (validServices.length !== uniqueServiceIds.length) throw createError({ statusCode: 422, statusMessage: 'One or more selected specializations are invalid.' })
 
-  const uniqueAreaIds = [...new Set(input.serviceAreaLocationIds)].slice(0, 15)
-  if (uniqueAreaIds.length) {
-    const validAreas = await db.select({ id: locations.id }).from(locations).where(inArray(locations.id, uniqueAreaIds))
-    if (validAreas.length !== uniqueAreaIds.length) throw createError({ statusCode: 422, statusMessage: 'One or more selected service areas are invalid.' })
-  }
-
   const values = {
     userId,
     businessName: input.businessName.trim(),
@@ -42,10 +36,10 @@ export default defineEventHandler(async (event) => {
     description: input.description?.trim() || null,
     locationId: location.id,
     location: location.name,
-    serviceAreaLocationIds: JSON.stringify(uniqueAreaIds),
     serviceRadiusKm: input.serviceRadiusKm ?? 5,
     serviceIds: JSON.stringify(uniqueServiceIds),
     website: input.website?.trim() || null,
+    businessEmail: input.businessEmail?.trim().toLowerCase() || null,
     ownerName: input.ownerName.trim(),
     ownerEmail: input.ownerEmail.trim().toLowerCase(),
     ownerPhone: input.ownerPhone.trim(),

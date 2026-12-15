@@ -22,12 +22,10 @@ export default defineEventHandler(async (event) => {
   }
 
   const serviceIds = safeJsonNumberArray(profile.serviceIds)
-  const areaIds = safeJsonNumberArray(profile.serviceAreaLocationIds)
 
-  const [category, services, areas] = await Promise.all([
+  const [category, services] = await Promise.all([
     profile.categoryId ? db.select({ id: workCategories.id, name: workCategories.name }).from(workCategories).where(eq(workCategories.id, profile.categoryId)).limit(1).then(r => r[0] || null) : Promise.resolve(null),
     serviceIds.length ? db.select({ id: workServices.id, name: workServices.name }).from(workServices).where(inArray(workServices.id, serviceIds)) : Promise.resolve([]),
-    areaIds.length ? db.select({ id: locations.id, name: locations.name }).from(locations).where(inArray(locations.id, areaIds)) : Promise.resolve([]),
   ])
 
   return {
@@ -39,9 +37,7 @@ export default defineEventHandler(async (event) => {
       ...profile,
       category,
       services,
-      serviceAreas: areas,
       serviceIds,
-      serviceAreaLocationIds: areaIds,
       serviceRadiusKm: profile.serviceRadiusKm ?? 5,
       onboardingCompleted: !!profile.onboardingCompletedAt,
     },

@@ -1,5 +1,9 @@
 <script setup lang="ts">
 const route = useRoute()
+const { user } = useUserSession()
+const isPro = computed(() => user.value?.role === 'pro')
+const settingsTo = computed(() => isPro.value ? '/pro/settings/owner/profile' : '/settings')
+const settingsActive = computed(() => route.path.startsWith('/settings') || route.path.startsWith('/pro/settings'))
 </script>
 
 <template>
@@ -11,11 +15,11 @@ const route = useRoute()
         <div class="flex items-center gap-1">
           <!-- Settings lives in the top bar on mobile; desktop keeps it in the dashboard tabs. -->
           <UButton
-            to="/settings"
+            :to="settingsTo"
             icon="i-lucide-settings"
             label="Settings"
             color="neutral"
-            :variant="route.path.startsWith('/settings') ? 'soft' : 'ghost'"
+            :variant="settingsActive ? 'soft' : 'ghost'"
             size="sm"
             class="lg:hidden"
           />

@@ -42,10 +42,10 @@ async function submitQuote() {
         title="Jobs to quote"
         :jobs="eligibleJobs"
         :pending="pending"
-        empty-description="When customers post jobs matching your category and service radius/areas, they’ll appear here."
+        empty-description="When customers post jobs matching your category and service radius, they’ll appear here."
         empty-icon="i-lucide-briefcase"
         action-label="Update profile"
-        action-to="/pro/settings/business"
+        action-to="/pro/settings/business/profile"
       />
 
       <UCard v-if="eligibleJobs?.length" variant="subtle">
