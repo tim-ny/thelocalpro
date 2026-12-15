@@ -30,6 +30,18 @@ const verifyingCode = ref(false)
 const phoneNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
 const resendingEmail = ref(false)
 
+const notifPrefs = reactive({
+  newJobsEmail: true,
+  newJobsSms: false,
+  quoteUpdatesEmail: true,
+  quoteUpdatesSms: false,
+  messagesEmail: true,
+  messagesSms: false,
+  remindersEmail: true,
+  remindersSms: false,
+  marketingEmail: false,
+})
+
 async function resendEmailVerification() {
   resendingEmail.value = true
   emailNotice.value = null
@@ -105,6 +117,7 @@ async function verifyPhoneCode() {
 const ownerItems = [
   { label: 'Profile', value: 'profile', icon: 'i-lucide-user' },
   { label: 'Notifications', value: 'notifications', icon: 'i-lucide-bell' },
+  { label: 'Appearance', value: 'appearance', icon: 'i-lucide-palette' },
   { label: 'Security', value: 'security', icon: 'i-lucide-shield-check' },
   { label: 'Support', value: 'support', icon: 'i-lucide-life-buoy' },
 ]
@@ -236,9 +249,54 @@ async function onLogoChange(e: Event) {
               </div>
             </div>
 
-            <div v-else-if="section === 'notifications'" class="rounded-xl border border-default bg-default p-5 sm:p-6">
-              <div class="flex items-center gap-2"><UIcon name="i-lucide-bell-ring" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Owner notifications</h3></div>
-              <p class="mt-2 text-sm text-muted">Personal alerts about account activity, messages, and quotes.</p>
+            <div v-else-if="section === 'notifications'" class="space-y-5">
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <div class="flex items-center gap-2"><UIcon name="i-lucide-bell-ring" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Notification preferences</h3></div>
+                <p class="mt-2 text-sm text-muted">Choose how you want to be notified about jobs, quotes, and messages.</p>
+              </div>
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <p class="font-medium text-highlighted">New matching jobs</p>
+                <p class="mt-1 text-sm text-muted">When a customer posts a job in your category and radius.</p>
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <UCheckbox v-model="notifPrefs.newJobsEmail" label="Email" description="New job alerts (default)" />
+                  <UCheckbox v-model="notifPrefs.newJobsSms" label="SMS" description="Text message alerts" />
+                </div>
+              </div>
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <p class="font-medium text-highlighted">Quotes &amp; job updates</p>
+                <p class="mt-1 text-sm text-muted">Updates when customers respond to your quotes or job status changes.</p>
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <UCheckbox v-model="notifPrefs.quoteUpdatesEmail" label="Email" description="Quote/job updates" />
+                  <UCheckbox v-model="notifPrefs.quoteUpdatesSms" label="SMS" description="Text updates" />
+                </div>
+              </div>
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <p class="font-medium text-highlighted">Messages</p>
+                <p class="mt-1 text-sm text-muted">New customer messages and conversation activity.</p>
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <UCheckbox v-model="notifPrefs.messagesEmail" label="Email" description="Message alerts" />
+                  <UCheckbox v-model="notifPrefs.messagesSms" label="SMS" description="Text alerts" />
+                </div>
+              </div>
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <p class="font-medium text-highlighted">Reminders &amp; tips</p>
+                <p class="mt-1 text-sm text-muted">Reminders and occasional product tips.</p>
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <UCheckbox v-model="notifPrefs.remindersEmail" label="Email reminders" description="Job reminders" />
+                  <UCheckbox v-model="notifPrefs.remindersSms" label="SMS reminders" description="Text reminders" />
+                </div>
+                <div class="mt-4"><UCheckbox v-model="notifPrefs.marketingEmail" label="Promotional emails" description="Tips, offers, and product news" /></div>
+              </div>
+            </div>
+
+            <div v-else-if="section === 'appearance'" class="rounded-xl border border-default bg-default p-5 sm:p-6">
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <div class="flex items-center gap-2"><UIcon name="i-lucide-palette" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Appearance</h3></div>
+                  <p class="mt-2 text-sm text-muted">Light and dark mode.</p>
+                </div>
+                <UColorModeButton />
+              </div>
             </div>
 
             <div v-else-if="section === 'security'" class="rounded-xl border border-default bg-default p-5 sm:p-6">
