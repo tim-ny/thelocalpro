@@ -44,13 +44,10 @@ export default defineEventHandler(async (event) => {
     location: location.name,
     serviceAreaLocationIds: JSON.stringify(uniqueAreaIds),
     serviceIds: JSON.stringify(uniqueServiceIds),
-    yearsInBusiness: input.yearsInBusiness ?? null,
     website: input.website?.trim() || null,
     ownerName: input.ownerName.trim(),
     ownerEmail: input.ownerEmail.trim().toLowerCase(),
     ownerPhone: input.ownerPhone.trim(),
-    licenseNumber: input.licenseNumber?.trim() || null,
-    insuranceProvider: input.insuranceProvider?.trim() || null,
     onboardingCompletedAt: new Date(),
     plan: 'free' as const,
   }
