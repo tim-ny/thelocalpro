@@ -4,7 +4,7 @@ type OwnerSection = 'profile' | 'notifications' | 'security' | 'support'
 type BusinessSection = 'profile' | 'notifications' | 'security' | 'support'
 
 const route = useRoute()
-const { clear } = useUserSession()
+const { clear, fetch: refreshSession } = useUserSession()
 
 const area = computed<SettingsArea>(() => (String(route.params.area || 'owner') === 'business' ? 'business' : 'owner'))
 const section = computed(() => String(route.params.section || 'profile'))
@@ -15,6 +15,92 @@ const pending = computed(() => status.value === 'pending')
 
 const business = computed(() => (profileData.value as any)?.profile)
 const owner = computed(() => (profileData.value as any)?.user)
+
+const profileState = reactive({ name: '', phone: '' })
+const savingProfile = ref(false)
+const profileNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
+
+const emailState = reactive({ email: '', password: '' })
+const savingEmail = ref(false)
+const emailNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
+
+const phoneCode = ref('')
+const sendingCode = ref(false)
+const verifyingCode = ref(false)
+const phoneNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
+const resendingEmail = ref(false)
+
+async function resendEmailVerification() {
+  resendingEmail.value = true
+  emailNotice.value = null
+  try {
+    const res = await $fetch<{ verified: boolean; dispatched?: boolean; alreadyVerified?: boolean }>('/api/auth/email/resend', { method: 'POST' })
+    emailNotice.value = res.verified
+      ? { color: 'success', title: 'Email already verified' }
+      : { color: 'success', title: 'Verification email sent', description: 'Check your inbox for the verification link.' }
+  } catch (e: any) {
+    emailNotice.value = { color: 'error', title: 'Could not send verification email', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } finally { resendingEmail.value = false }
+}
+
+watch(owner, (v: any) => {
+  if (!v) return
+  if (!profileState.name) profileState.name = v.name || ''
+  if (!profileState.phone) profileState.phone = v.phone || ''
+  if (!emailState.email) emailState.email = v.email || ''
+}, { immediate: true })
+
+async function saveProfile() {
+  savingProfile.value = true
+  profileNotice.value = null
+  try {
+    await $fetch('/api/profile', { method: 'PATCH', body: { name: profileState.name, phone: profileState.phone, location: '' } })
+    await refresh(); await refreshNuxtData('pro-dashboard')
+    profileNotice.value = { color: 'success', title: 'Profile saved', description: 'Your name/phone were updated. If you changed your phone, verify it below.' }
+  } catch (e: any) {
+    profileNotice.value = { color: 'error', title: 'Could not save profile', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } finally { savingProfile.value = false }
+}
+
+async function changeEmail() {
+  savingEmail.value = true
+  emailNotice.value = null
+  try {
+    const result = await $fetch<{ email: string; emailVerificationSent: boolean; changed: boolean }>('/api/auth/change-email', { method: 'POST', body: { ...emailState } })
+    emailState.password = ''
+    await refresh(); await refreshSession()
+    emailNotice.value = result.changed
+      ? { color: 'success', title: 'Email updated', description: result.emailVerificationSent ? 'We sent a verification link to your new email.' : 'Email updated. You can resend verification below.' }
+      : { color: 'success', title: 'Email unchanged', description: 'That is already your current email address.' }
+  } catch (e: any) {
+    emailNotice.value = { color: 'error', title: 'Could not update email', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } finally { savingEmail.value = false }
+}
+
+async function sendPhoneCode() {
+  sendingCode.value = true
+  phoneNotice.value = null
+  try {
+    const res = await $fetch<{ verified: boolean; dispatched?: boolean; alreadyVerified?: boolean }>('/api/auth/phone/send-code', { method: 'POST' })
+    if (res.verified) phoneNotice.value = { color: 'success', title: 'Phone already verified' }
+    else phoneNotice.value = { color: 'success', title: 'Code sent', description: 'Enter the 6-digit code to verify your phone.' }
+  } catch (e: any) {
+    phoneNotice.value = { color: 'error', title: 'Could not send code', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } finally { sendingCode.value = false }
+}
+
+async function verifyPhoneCode() {
+  verifyingCode.value = true
+  phoneNotice.value = null
+  try {
+    await $fetch('/api/auth/phone/verify', { method: 'POST', body: { code: phoneCode.value } })
+    phoneCode.value = ''
+    await refresh(); await refreshSession()
+    phoneNotice.value = { color: 'success', title: 'Phone verified', description: 'Your phone number is now verified.' }
+  } catch (e: any) {
+    phoneNotice.value = { color: 'error', title: 'Could not verify code', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } finally { verifyingCode.value = false }
+}
 
 const ownerItems = [
   { label: 'Profile', value: 'profile', icon: 'i-lucide-user' },
@@ -91,13 +177,62 @@ async function onLogoChange(e: Event) {
             <div v-if="section === 'profile'" class="space-y-6">
               <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
                 <div class="flex items-center gap-2"><UIcon name="i-lucide-user-round" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Owner profile</h3></div>
-                <p class="mt-2 text-sm text-muted">Personal account details for the business owner.</p>
-                <dl class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Name</dt><dd class="mt-1 text-sm font-medium text-highlighted">{{ owner?.name || '—' }}</dd></div>
-                  <div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Email</dt><dd class="mt-1 break-all text-sm font-medium text-highlighted">{{ owner?.email || '—' }}</dd></div>
-                  <div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Phone</dt><dd class="mt-1 text-sm font-medium text-highlighted">{{ owner?.phone || '—' }}</dd></div>
-                  <div class="rounded-md border border-default p-4"><dt class="text-xs text-muted">Role</dt><dd class="mt-1 text-sm font-medium text-highlighted">Service provider (owner)</dd></div>
-                </dl>
+                <p class="mt-2 text-sm text-muted">Personal account details for the business owner (login credentials).</p>
+                <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <UFormField label="Full name" name="name"><UInput v-model="profileState.name" icon="i-lucide-user" class="w-full" /></UFormField>
+                  <UFormField label="Phone number" name="phone"><UInput v-model="profileState.phone" icon="i-lucide-phone" class="w-full" /></UFormField>
+                </div>
+                <div class="mt-4 flex items-center gap-3">
+                  <UButton label="Save profile" icon="i-lucide-save" :loading="savingProfile" @click="saveProfile" />
+                  <p class="text-xs text-muted">Changing phone requires re-verification.</p>
+                </div>
+                <UAlert v-if="profileNotice" class="mt-4" :color="profileNotice.color" variant="subtle" :title="profileNotice.title" :description="profileNotice.description" />
+              </div>
+
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <div class="flex items-center gap-2"><UIcon name="i-lucide-mail" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Email address</h3></div>
+                <p class="mt-2 text-sm text-muted">Changing your email requires your password and reverification.</p>
+                <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <UFormField label="Email" name="email"><UInput v-model="emailState.email" type="email" icon="i-lucide-mail" class="w-full" /></UFormField>
+                  <UFormField label="Current password" name="password"><UInput v-model="emailState.password" type="password" icon="i-lucide-lock" class="w-full" /></UFormField>
+                </div>
+                <div class="mt-4"><UButton label="Update email" icon="i-lucide-mail-check" :loading="savingEmail" color="neutral" variant="outline" @click="changeEmail" /></div>
+                <UAlert v-if="emailNotice" class="mt-4" :color="emailNotice.color" variant="subtle" :title="emailNotice.title" :description="emailNotice.description" />
+              </div>
+
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <div class="flex items-center gap-2"><UIcon name="i-lucide-badge-check" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Verification</h3></div>
+                <div class="mt-4 space-y-4">
+                  <div class="flex flex-col gap-3 rounded-lg border border-default p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p class="text-sm font-medium text-highlighted">Email</p>
+                      <p class="text-sm text-muted break-all">{{ owner?.email || '—' }}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <UBadge :color="owner?.emailVerified ? 'success' : 'warning'" variant="subtle" :label="owner?.emailVerified ? 'Verified' : 'Not verified'" />
+                      <UButton v-if="!owner?.emailVerified" label="Resend link" size="xs" color="neutral" variant="outline" :loading="resendingEmail" @click="resendEmailVerification" />
+                    </div>
+                  </div>
+                  <div class="rounded-lg border border-default p-4">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p class="text-sm font-medium text-highlighted">Phone</p>
+                        <p class="text-sm text-muted">{{ owner?.phone || 'Add a phone number above' }}</p>
+                      </div>
+                      <UBadge :color="owner?.phoneVerified ? 'success' : 'warning'" variant="subtle" :label="owner?.phoneVerified ? 'Verified' : 'Not verified'" />
+                    </div>
+                    <div v-if="!owner?.phoneVerified" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+                      <UFormField label="Verification code" name="code" class="sm:max-w-xs sm:flex-1">
+                        <UInput v-model="phoneCode" placeholder="6-digit code" icon="i-lucide-key-round" class="w-full" />
+                      </UFormField>
+                      <div class="flex gap-2">
+                        <UButton label="Send code" icon="i-lucide-send" color="neutral" variant="outline" :loading="sendingCode" @click="sendPhoneCode" />
+                        <UButton label="Verify" icon="i-lucide-check" :loading="verifyingCode" @click="verifyPhoneCode" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <UAlert v-if="phoneNotice" class="mt-4" :color="phoneNotice.color" variant="subtle" :title="phoneNotice.title" :description="phoneNotice.description" />
               </div>
             </div>
 
