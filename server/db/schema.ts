@@ -142,11 +142,13 @@ export const spProfiles = pgTable(
     id: serial('id').primaryKey(),
     userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }).unique(),
     businessName: varchar('business_name', { length: 180 }).notNull(),
+    logo: text('logo'),
     categoryId: integer('category_id').references(() => workCategories.id, { onDelete: 'set null' }),
     description: text('description'),
     locationId: integer('location_id').references(() => locations.id, { onDelete: 'set null' }),
     location: varchar('location', { length: 255 }).notNull(),
     serviceAreaLocationIds: text('service_area_location_ids').notNull().default('[]'), // JSON number[]
+    serviceRadiusKm: integer('service_radius_km').notNull().default(5),
     serviceIds: text('service_ids').notNull().default('[]'), // JSON number[] (specializations/services)
     yearsInBusiness: integer('years_in_business'),
     website: varchar('website', { length: 255 }),

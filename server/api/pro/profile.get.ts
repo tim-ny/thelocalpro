@@ -42,6 +42,7 @@ export default defineEventHandler(async (event) => {
       serviceAreas: areas,
       serviceIds,
       serviceAreaLocationIds: areaIds,
+      serviceRadiusKm: profile.serviceRadiusKm ?? 5,
       onboardingCompleted: !!profile.onboardingCompletedAt,
     },
   }

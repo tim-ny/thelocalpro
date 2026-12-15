@@ -31,6 +31,7 @@ function serializeJob(job: JobRow, attachments: DashboardJob['attachments'] = []
 
 export default defineEventHandler(async (event): Promise<DashboardResponse> => {
   const session = await requireUserSession(event)
+  if (session.user.role === 'pro') throw createError({ statusCode: 403, statusMessage: 'Customer account required.' })
   const userId = asUserId(session.user.id)
   const db = useDb()
 

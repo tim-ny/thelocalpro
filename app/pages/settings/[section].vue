@@ -3,7 +3,7 @@ const knownSections = ['profile', 'notifications', 'security', 'appearance', 'jo
 
 definePageMeta({
   layout: 'dashboard',
-  middleware: 'auth',
+  middleware: 'customer-auth',
   validate(route) { return knownSections.includes(String(route.params.section)) },
 })
 useSeoMeta({ title: 'Settings', robots: 'noindex, follow' })

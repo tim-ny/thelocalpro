@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { InboxConversation, InboxMessage } from '../../shared/types/inbox'
 
-definePageMeta({ layout: 'dashboard', middleware: 'auth' })
+definePageMeta({ layout: 'dashboard', middleware: 'customer-auth' })
 useSeoMeta({ title: 'Inbox', description: 'Conversations with verified service providers who’ve quoted on your jobs.', robots: 'noindex, follow' })
 
 const { user } = useUserSession()

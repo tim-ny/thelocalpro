@@ -43,6 +43,7 @@ export default defineEventHandler(async (event) => {
     locationId: location.id,
     location: location.name,
     serviceAreaLocationIds: JSON.stringify(uniqueAreaIds),
+    serviceRadiusKm: input.serviceRadiusKm ?? 5,
     serviceIds: JSON.stringify(uniqueServiceIds),
     website: input.website?.trim() || null,
     ownerName: input.ownerName.trim(),

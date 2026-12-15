@@ -7,6 +7,7 @@ import { asUserId } from '../utils/verification'
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
+  if (session.user.role !== 'customer') throw createError({ statusCode: 403, statusMessage: 'Only customers can post jobs.' })
   const userId = asUserId(session.user.id)
 
   if (session.user.role !== 'customer') throw createError({ statusCode: 403, statusMessage: 'Customer account required.' })

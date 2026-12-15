@@ -57,14 +57,14 @@ function getFetchErrorMessage(error: unknown, fallback: string): string {
 }
 
 function dashboardForRole(role?: string): string {
-  return role === 'pro' ? '/pro' : '/active-jobs'
+  return role === 'pro' ? '/pro/jobs' : '/active-jobs'
 }
 
 function safeRedirectTo(role?: string): string {
   const redirectTo = route.query.redirectTo
   if (typeof redirectTo === 'string' && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
     // Don't send a pro to a customer-only path or vice versa.
-    if (role === 'pro' && redirectTo.startsWith('/active-jobs')) return '/pro'
+    if (role === 'pro' && redirectTo.startsWith('/active-jobs')) return '/pro/jobs'
     if (role !== 'pro' && redirectTo.startsWith('/pro')) return '/active-jobs'
     return redirectTo
   }

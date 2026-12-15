@@ -4,7 +4,7 @@ import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 definePageMeta({ middleware: 'pro-auth' })
 useSeoMeta({ title: 'Pro onboarding', robots: 'noindex, follow' })
 
-type LocationOption = { id: number; name: string; town?: string | null; region?: string | null; postcode?: string | null }
+type LocationOption = { id: number; name: string; town?: string | null; region?: string | null; postcode?: string | null; latitude?: string; longitude?: string }
 type ServiceOption = { id: number; name: string }
 type CategoryOption = { id: number; name: string; services: ServiceOption[] }
 
@@ -17,6 +17,7 @@ const state = reactive({
   description: '',
   locationId: undefined as number | undefined,
   serviceAreaLocationIds: [] as number[],
+  serviceRadiusKm: 5,
   serviceIds: [] as number[],
   website: '',
   ownerName: '',
@@ -69,6 +70,7 @@ watch(data, (value) => {
     state.serviceIds = state.serviceIds.length ? state.serviceIds : (p.serviceIds || [])
     state.website = state.website || p.website || ''
     if (p.location && !selectedLocation.value) selectedLocation.value = { id: p.locationId, name: p.location }
+    if (p.serviceRadiusKm) state.serviceRadiusKm = p.serviceRadiusKm
     if (Array.isArray(p.serviceAreas) && !selectedAreas.value.length) selectedAreas.value = p.serviceAreas
   }
 }, { immediate: true })
@@ -172,6 +174,16 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
             </UFormField>
             <UFormField label="Service areas" name="serviceAreaLocationIds" help="Select up to 15 locations you serve." class="sm:col-span-2">
               <UInputMenu v-model="selectedAreas" v-model:query="areaQuery" :items="areaOptions" label-key="name" ignore-filter multiple placeholder="Search and add service areas" icon="i-lucide-map" class="w-full" />
+            </UFormField>
+
+            <UFormField label="Job radius (km)" name="serviceRadiusKm" help="Default 5 km. Jobs within this radius from your business location are shown first." class="sm:col-span-2">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-3">
+                  <input v-model.number="state.serviceRadiusKm" type="range" min="1" max="100" step="1" class="w-full accent-[var(--ui-primary)]">
+                  <span class="w-14 text-right text-sm font-medium text-highlighted">{{ state.serviceRadiusKm }} km</span>
+                </div>
+                <DashboardServiceRadiusMap :lat="selectedLocation?.latitude ? Number(selectedLocation.latitude) : undefined" :lng="selectedLocation?.longitude ? Number(selectedLocation.longitude) : undefined" :radius-km="state.serviceRadiusKm || 5" :label="selectedLocation?.name" />
+              </div>
             </UFormField>
           </div>
         </UCard>

@@ -201,6 +201,7 @@ async function onSubmit(event: FormSubmitEvent<JobState>) {
     sessionStorage.removeItem(PENDING_JOB_KEY)
     Object.assign(state, emptyState())
     selectedFiles.value = []
+    notice.value = { title: 'Job posted successfully', description: 'Your job is live. Local pros can now review it and send quotes.', color: 'success' }
     emit('posted')
   }
   catch (error) {

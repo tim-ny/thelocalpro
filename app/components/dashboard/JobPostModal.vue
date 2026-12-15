@@ -17,9 +17,8 @@ onUnmounted(() => {
 })
 
 async function onPosted() {
-  close()
-  await navigateTo('/active-jobs')
   await refreshNuxtData('customer-dashboard')
+  setTimeout(() => { close() }, 1200)
 }
 
 async function onVerify() {
