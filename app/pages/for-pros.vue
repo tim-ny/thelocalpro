@@ -36,8 +36,8 @@ const highlights = proFeatures.slice(0, 9)
       title="Fill your calendar with qualified work."
       description="Find better jobs, quote faster, manage scheduling and payments, and grow your trade business on a calm platform built for pros."
       :links="[
-        { label: 'Join as a Pro', to: '/contact', icon: 'i-lucide-arrow-right', color: 'primary' },
-        { label: 'See pro pricing', to: '/for-pros', variant: 'outline', color: 'neutral' },
+        { label: 'Join as a Pro', to: '/pro/register', icon: 'i-lucide-arrow-right', color: 'primary' },
+        { label: 'Log in', to: '/login', variant: 'outline', color: 'neutral' },
       ]"
       orientation="horizontal"
       class="mx-auto max-w-5xl"
@@ -57,10 +57,10 @@ const highlights = proFeatures.slice(0, 9)
 
     <UAlert
       class="mx-auto mt-8 max-w-5xl"
-      icon="i-lucide-info"
-      title="Service-provider registration is coming later"
-      description="Customer accounts are available today. Pro onboarding will include license and insurance review, background checks, service areas, payouts, and team setup."
-      color="neutral"
+      icon="i-lucide-badge-check"
+      title="First-time onboarding is free"
+      description="Create your pro account, complete your business profile, and get ready for matched leads. Promoted top-listing ads can be added later."
+      color="primary"
       variant="subtle"
     />
 

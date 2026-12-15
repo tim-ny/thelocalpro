@@ -2,6 +2,7 @@ CREATE TYPE "public"."job_status" AS ENUM('active', 'quoted', 'in_progress', 'co
 CREATE TYPE "public"."quote_status" AS ENUM('pending', 'accepted', 'declined', 'withdrawn');--> statement-breakpoint
 CREATE TYPE "public"."user_role" AS ENUM('customer', 'pro', 'admin');--> statement-breakpoint
 CREATE TYPE "public"."verification_channel" AS ENUM('email', 'phone');--> statement-breakpoint
+CREATE TYPE "public"."sp_plan" AS ENUM('free', 'promoted');--> statement-breakpoint
 CREATE TABLE "auth_rate_limits" (
 	"key" varchar(255) PRIMARY KEY NOT NULL,
 	"attempts" integer DEFAULT 0 NOT NULL,
@@ -98,6 +99,30 @@ CREATE TABLE "locations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "sp_profiles" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"user_id" integer NOT NULL,
+	"business_name" varchar(180) NOT NULL,
+	"industry" varchar(120) NOT NULL,
+	"description" text,
+	"location" varchar(255) NOT NULL,
+	"service_area" varchar(255),
+	"specializations" text NOT NULL,
+	"years_in_business" integer,
+	"website" varchar(255),
+	"owner_name" varchar(180) NOT NULL,
+	"owner_email" varchar(320) NOT NULL,
+	"owner_phone" varchar(50) NOT NULL,
+	"license_number" varchar(120),
+	"insurance_provider" varchar(180),
+	"onboarding_completed_at" timestamp with time zone,
+	"plan" "sp_plan" DEFAULT 'free' NOT NULL,
+	"promoted_until" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "sp_profiles_user_id_unique" UNIQUE("user_id")
+);
+--> statement-breakpoint
 ALTER TABLE "job_attachments" ADD CONSTRAINT "job_attachments_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "jobs" ADD CONSTRAINT "jobs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "messages" ADD CONSTRAINT "messages_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -106,10 +131,15 @@ ALTER TABLE "messages" ADD CONSTRAINT "messages_recipient_id_users_id_fk" FOREIG
 ALTER TABLE "quotes" ADD CONSTRAINT "quotes_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "quotes" ADD CONSTRAINT "quotes_pro_id_users_id_fk" FOREIGN KEY ("pro_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "verification_codes" ADD CONSTRAINT "verification_codes_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "sp_profiles" ADD CONSTRAINT "sp_profiles_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "locations_name_index" ON "locations" USING btree ("name");--> statement-breakpoint
 CREATE INDEX "locations_city_index" ON "locations" USING btree ("city");--> statement-breakpoint
 CREATE INDEX "locations_country_code_index" ON "locations" USING btree ("country_code");--> statement-breakpoint
 CREATE INDEX "locations_created_at_index" ON "locations" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "sp_profiles_industry_index" ON "sp_profiles" USING btree ("industry");--> statement-breakpoint
+CREATE INDEX "sp_profiles_location_index" ON "sp_profiles" USING btree ("location");--> statement-breakpoint
+CREATE INDEX "sp_profiles_plan_index" ON "sp_profiles" USING btree ("plan");--> statement-breakpoint
+CREATE INDEX "sp_profiles_created_at_index" ON "sp_profiles" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "auth_rate_limits_expires_at_index" ON "auth_rate_limits" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "auth_rate_limits_updated_at_index" ON "auth_rate_limits" USING btree ("updated_at");--> statement-breakpoint
 CREATE INDEX "job_attachments_job_id_created_at_index" ON "job_attachments" USING btree ("job_id","created_at");--> statement-breakpoint

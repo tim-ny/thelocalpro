@@ -22,6 +22,7 @@ export const userRoleEnum = pgEnum('user_role', ['customer', 'pro', 'admin'])
 export const jobStatusEnum = pgEnum('job_status', ['active', 'quoted', 'in_progress', 'completed', 'cancelled'])
 export const quoteStatusEnum = pgEnum('quote_status', ['pending', 'accepted', 'declined', 'withdrawn'])
 export const verificationChannelEnum = pgEnum('verification_channel', ['email', 'phone'])
+export const spPlanEnum = pgEnum('sp_plan', ['free', 'promoted'])
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 const updatedAt = () =>
@@ -96,6 +97,39 @@ export const locations = pgTable(
     index('locations_city_index').on(table.city),
     index('locations_country_code_index').on(table.countryCode),
     index('locations_created_at_index').on(table.createdAt),
+  ],
+)
+
+export const spProfiles = pgTable(
+  'sp_profiles',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }).unique(),
+    businessName: varchar('business_name', { length: 180 }).notNull(),
+    industry: varchar('industry', { length: 120 }).notNull(),
+    description: text('description'),
+    location: varchar('location', { length: 255 }).notNull(),
+    serviceArea: varchar('service_area', { length: 255 }),
+    specializations: text('specializations').notNull(), // JSON array string
+    yearsInBusiness: integer('years_in_business'),
+    website: varchar('website', { length: 255 }),
+    ownerName: varchar('owner_name', { length: 180 }).notNull(),
+    ownerEmail: varchar('owner_email', { length: 320 }).notNull(),
+    ownerPhone: varchar('owner_phone', { length: 50 }).notNull(),
+    licenseNumber: varchar('license_number', { length: 120 }),
+    insuranceProvider: varchar('insurance_provider', { length: 180 }),
+    onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
+    plan: spPlanEnum('plan').notNull().default('free'),
+    promotedUntil: timestamp('promoted_until', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex('sp_profiles_user_id_unique').on(table.userId),
+    index('sp_profiles_industry_index').on(table.industry),
+    index('sp_profiles_location_index').on(table.location),
+    index('sp_profiles_plan_index').on(table.plan),
+    index('sp_profiles_created_at_index').on(table.createdAt),
   ],
 )
 
@@ -196,15 +230,20 @@ export const messages = pgTable(
   ],
 )
 
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ many, one }) => ({
   jobs: many(jobs),
   sentMessages: many(messages, { relationName: 'sender' }),
   receivedMessages: many(messages, { relationName: 'recipient' }),
   verificationCodes: many(verificationCodes),
+  spProfile: one(spProfiles),
 }))
 
 export const verificationCodesRelations = relations(verificationCodes, ({ one }) => ({
   user: one(users, { fields: [verificationCodes.userId], references: [users.id] }),
+}))
+
+export const spProfilesRelations = relations(spProfiles, ({ one }) => ({
+  user: one(users, { fields: [spProfiles.userId], references: [users.id] }),
 }))
 
 export const jobsRelations = relations(jobs, ({ one, many }) => ({
