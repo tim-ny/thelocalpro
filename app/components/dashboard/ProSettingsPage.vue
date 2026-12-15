@@ -10,7 +10,8 @@ const area = computed<SettingsArea>(() => (String(route.params.area || 'owner') 
 const section = computed(() => String(route.params.section || 'profile'))
 
 const requestFetch = useRequestFetch()
-const { data: profileData, refresh, pending } = await useAsyncData('pro-profile-settings', () => requestFetch('/api/pro/profile'), { lazy: true, default: () => null })
+const { data: profileData, refresh, status } = useAsyncData('pro-profile-settings', () => requestFetch('/api/pro/profile'), { lazy: true, default: () => useNuxtData<any>('pro-profile-settings').data.value ?? null })
+const pending = computed(() => status.value === 'pending')
 
 const business = computed(() => (profileData.value as any)?.profile)
 const owner = computed(() => (profileData.value as any)?.user)
@@ -85,13 +86,8 @@ async function onLogoChange(e: Event) {
             <UButton v-for="item in navItems" :key="item.value" :to="to(area, item.value)" :label="item.label" :icon="item.icon" size="xs" :color="section === item.value ? 'primary' : 'neutral'" :variant="section === item.value ? 'soft' : 'ghost'" />
           </div>
 
-          <div v-if="pending && !profileData" class="space-y-3">
-            <USkeleton class="h-24 w-full" />
-            <USkeleton class="h-40 w-full" />
-          </div>
-
           <!-- OWNER -->
-          <template v-else-if="area === 'owner'">
+          <template v-if="area === 'owner'">
             <div v-if="section === 'profile'" class="space-y-6">
               <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
                 <div class="flex items-center gap-2"><UIcon name="i-lucide-user-round" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Owner profile</h3></div>

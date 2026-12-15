@@ -20,7 +20,8 @@ const tabs = [
 ]
 
 const requestFetch = useRequestFetch()
-const { data, pending, error, refresh } = await useAsyncData<ProDashboardResponse>('pro-dashboard', () => requestFetch('/api/pro/dashboard'))
+const { data, status, error, refresh } = useAsyncData<ProDashboardResponse>('pro-dashboard', () => requestFetch('/api/pro/dashboard'), { lazy: true, default: () => (useNuxtData<ProDashboardResponse>('pro-dashboard').data.value ?? null) as any })
+const pending = computed(() => status.value === 'pending' && !data.value)
 const { user } = useUserSession()
 
 const business = computed(() => data.value?.business)
