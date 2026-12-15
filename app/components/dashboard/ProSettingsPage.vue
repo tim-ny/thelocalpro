@@ -86,20 +86,8 @@ async function onLogoChange(e: Event) {
               </div>
             </div>
           </div>
-          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2"><UIcon name="i-lucide-building-2" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Business information</h3></div>
-              <UButton to="/pro/onboarding" label="Edit" icon="i-lucide-pencil" color="neutral" variant="outline" size="sm" />
-            </div>
-            <dl class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
-              <div><dt class="text-muted">Business name</dt><dd class="mt-1 font-medium text-highlighted">{{ business?.businessName || '—' }}</dd></div>
-              <div><dt class="text-muted">Category</dt><dd class="mt-1 font-medium text-highlighted">{{ business?.category?.name || '—' }}</dd></div>
-              <div><dt class="text-muted">Location</dt><dd class="mt-1 font-medium text-highlighted">{{ business?.location || '—' }}</dd></div>
-              <div><dt class="text-muted">Website</dt><dd class="mt-1 font-medium text-highlighted">{{ business?.website || '—' }}</dd></div>
-              <div class="sm:col-span-2"><dt class="text-muted">Specializations</dt><dd class="mt-2 flex flex-wrap gap-2"><UBadge v-for="s in (business?.services || [])" :key="s.id" color="neutral" variant="subtle">{{ s.name }}</UBadge><span v-if="!business?.services?.length" class="text-muted">—</span></dd></div>
-              <div class="sm:col-span-2"><dt class="text-muted">Service areas</dt><dd class="mt-2 flex flex-wrap gap-2"><UBadge v-for="a in (business?.serviceAreas || [])" :key="a.id" color="neutral" variant="subtle">{{ a.name }}</UBadge><span v-if="!business?.serviceAreas?.length" class="text-muted">—</span></dd></div>
-            </dl>
-          </div>
+
+          <DashboardProBusinessProfileForm mode="settings" />
         </div>
 
         <div v-else-if="section === 'notifications'" class="space-y-4">
