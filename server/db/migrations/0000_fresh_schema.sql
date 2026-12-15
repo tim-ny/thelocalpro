@@ -90,12 +90,32 @@ CREATE TABLE "verification_codes" (
 CREATE TABLE "locations" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"name" varchar(255) NOT NULL,
-	"city" varchar(120) NOT NULL,
+	"town" varchar(120) NOT NULL,
+	"country" varchar(10) NOT NULL,
 	"region" varchar(120),
-	"country" varchar(120) NOT NULL,
-	"country_code" varchar(2) NOT NULL,
 	"latitude" text NOT NULL,
 	"longitude" text NOT NULL,
+	"postcode" varchar(20),
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "work_categories" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"name" varchar(120) NOT NULL,
+	"slug" varchar(120) NOT NULL,
+	"description" text,
+	"is_active" boolean DEFAULT true NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "work_categories_slug_unique" UNIQUE("slug")
+);
+--> statement-breakpoint
+CREATE TABLE "work_services" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"category_id" integer NOT NULL,
+	"name" varchar(160) NOT NULL,
+	"slug" varchar(160) NOT NULL,
+	"description" text,
+	"is_active" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -103,11 +123,12 @@ CREATE TABLE "sp_profiles" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" integer NOT NULL,
 	"business_name" varchar(180) NOT NULL,
-	"industry" varchar(120) NOT NULL,
+	"category_id" integer,
 	"description" text,
+	"location_id" integer,
 	"location" varchar(255) NOT NULL,
-	"service_area" varchar(255),
-	"specializations" text NOT NULL,
+	"service_area_location_ids" text DEFAULT '[]' NOT NULL,
+	"service_ids" text DEFAULT '[]' NOT NULL,
 	"years_in_business" integer,
 	"website" varchar(255),
 	"owner_name" varchar(180) NOT NULL,
@@ -132,12 +153,22 @@ ALTER TABLE "quotes" ADD CONSTRAINT "quotes_job_id_jobs_id_fk" FOREIGN KEY ("job
 ALTER TABLE "quotes" ADD CONSTRAINT "quotes_pro_id_users_id_fk" FOREIGN KEY ("pro_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "verification_codes" ADD CONSTRAINT "verification_codes_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sp_profiles" ADD CONSTRAINT "sp_profiles_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "work_services" ADD CONSTRAINT "work_services_category_id_work_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."work_categories"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "sp_profiles" ADD CONSTRAINT "sp_profiles_category_id_work_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."work_categories"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "sp_profiles" ADD CONSTRAINT "sp_profiles_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "locations_name_index" ON "locations" USING btree ("name");--> statement-breakpoint
-CREATE INDEX "locations_city_index" ON "locations" USING btree ("city");--> statement-breakpoint
-CREATE INDEX "locations_country_code_index" ON "locations" USING btree ("country_code");--> statement-breakpoint
+CREATE INDEX "locations_town_index" ON "locations" USING btree ("town");--> statement-breakpoint
+CREATE INDEX "locations_country_index" ON "locations" USING btree ("country");--> statement-breakpoint
+CREATE INDEX "locations_postcode_index" ON "locations" USING btree ("postcode");--> statement-breakpoint
 CREATE INDEX "locations_created_at_index" ON "locations" USING btree ("created_at");--> statement-breakpoint
-CREATE INDEX "sp_profiles_industry_index" ON "sp_profiles" USING btree ("industry");--> statement-breakpoint
-CREATE INDEX "sp_profiles_location_index" ON "sp_profiles" USING btree ("location");--> statement-breakpoint
+CREATE INDEX "work_categories_name_index" ON "work_categories" USING btree ("name");--> statement-breakpoint
+CREATE INDEX "work_categories_active_index" ON "work_categories" USING btree ("is_active");--> statement-breakpoint
+CREATE UNIQUE INDEX "work_services_category_id_slug_unique" ON "work_services" USING btree ("category_id","slug");--> statement-breakpoint
+CREATE INDEX "work_services_category_id_index" ON "work_services" USING btree ("category_id");--> statement-breakpoint
+CREATE INDEX "work_services_name_index" ON "work_services" USING btree ("name");--> statement-breakpoint
+CREATE INDEX "work_services_active_index" ON "work_services" USING btree ("is_active");--> statement-breakpoint
+CREATE INDEX "sp_profiles_category_id_index" ON "sp_profiles" USING btree ("category_id");--> statement-breakpoint
+CREATE INDEX "sp_profiles_location_id_index" ON "sp_profiles" USING btree ("location_id");--> statement-breakpoint
 CREATE INDEX "sp_profiles_plan_index" ON "sp_profiles" USING btree ("plan");--> statement-breakpoint
 CREATE INDEX "sp_profiles_created_at_index" ON "sp_profiles" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "auth_rate_limits_expires_at_index" ON "auth_rate_limits" USING btree ("expires_at");--> statement-breakpoint

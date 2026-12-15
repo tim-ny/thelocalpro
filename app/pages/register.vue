@@ -13,10 +13,10 @@ useSeoMeta({
 interface LocationOption {
   id: number
   name: string
-  city: string
+  town: string
   region: string | null
   country: string
-  countryCode: string
+  postcode: string | null
   latitude: string
   longitude: string
 }

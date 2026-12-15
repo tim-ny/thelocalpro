@@ -83,20 +83,56 @@ export const locations = pgTable(
   'locations',
   {
     id: serial('id').primaryKey(),
-    name: varchar('name', { length: 255 }).notNull(),
-    city: varchar('city', { length: 120 }).notNull(),
+    name: varchar('name', { length: 255 }).notNull(), // e.g. "ALBecq, Guernsey, GY5"
+    town: varchar('town', { length: 120 }).notNull(),
+    country: varchar('country', { length: 10 }).notNull(), // code like GB/GG
     region: varchar('region', { length: 120 }),
-    country: varchar('country', { length: 120 }).notNull(),
-    countryCode: varchar('country_code', { length: 2 }).notNull(),
     latitude: text('latitude').notNull(),
     longitude: text('longitude').notNull(),
+    postcode: varchar('postcode', { length: 20 }),
     createdAt: createdAt(),
   },
   (table) => [
     index('locations_name_index').on(table.name),
-    index('locations_city_index').on(table.city),
-    index('locations_country_code_index').on(table.countryCode),
+    index('locations_town_index').on(table.town),
+    index('locations_country_index').on(table.country),
+    index('locations_postcode_index').on(table.postcode),
     index('locations_created_at_index').on(table.createdAt),
+  ],
+)
+
+export const workCategories = pgTable(
+  'work_categories',
+  {
+    id: serial('id').primaryKey(),
+    name: varchar('name', { length: 120 }).notNull(),
+    slug: varchar('slug', { length: 120 }).notNull().unique(),
+    description: text('description'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('work_categories_name_index').on(table.name),
+    index('work_categories_active_index').on(table.isActive),
+  ],
+)
+
+export const workServices = pgTable(
+  'work_services',
+  {
+    id: serial('id').primaryKey(),
+    categoryId: integer('category_id').notNull().references(() => workCategories.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 160 }).notNull(),
+    slug: varchar('slug', { length: 160 }).notNull(),
+    description: text('description'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('work_services_category_id_slug_unique').on(table.categoryId, table.slug),
+    index('work_services_category_id_index').on(table.categoryId),
+    index('work_services_name_index').on(table.name),
+    index('work_services_active_index').on(table.isActive),
   ],
 )
 
@@ -106,11 +142,12 @@ export const spProfiles = pgTable(
     id: serial('id').primaryKey(),
     userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }).unique(),
     businessName: varchar('business_name', { length: 180 }).notNull(),
-    industry: varchar('industry', { length: 120 }).notNull(),
+    categoryId: integer('category_id').references(() => workCategories.id, { onDelete: 'set null' }),
     description: text('description'),
+    locationId: integer('location_id').references(() => locations.id, { onDelete: 'set null' }),
     location: varchar('location', { length: 255 }).notNull(),
-    serviceArea: varchar('service_area', { length: 255 }),
-    specializations: text('specializations').notNull(), // JSON array string
+    serviceAreaLocationIds: text('service_area_location_ids').notNull().default('[]'), // JSON number[]
+    serviceIds: text('service_ids').notNull().default('[]'), // JSON number[] (specializations/services)
     yearsInBusiness: integer('years_in_business'),
     website: varchar('website', { length: 255 }),
     ownerName: varchar('owner_name', { length: 180 }).notNull(),
@@ -126,8 +163,8 @@ export const spProfiles = pgTable(
   },
   (table) => [
     uniqueIndex('sp_profiles_user_id_unique').on(table.userId),
-    index('sp_profiles_industry_index').on(table.industry),
-    index('sp_profiles_location_index').on(table.location),
+    index('sp_profiles_category_id_index').on(table.categoryId),
+    index('sp_profiles_location_id_index').on(table.locationId),
     index('sp_profiles_plan_index').on(table.plan),
     index('sp_profiles_created_at_index').on(table.createdAt),
   ],
@@ -244,6 +281,16 @@ export const verificationCodesRelations = relations(verificationCodes, ({ one })
 
 export const spProfilesRelations = relations(spProfiles, ({ one }) => ({
   user: one(users, { fields: [spProfiles.userId], references: [users.id] }),
+  category: one(workCategories, { fields: [spProfiles.categoryId], references: [workCategories.id] }),
+  locationRef: one(locations, { fields: [spProfiles.locationId], references: [locations.id] }),
+}))
+
+export const workCategoriesRelations = relations(workCategories, ({ many }) => ({
+  services: many(workServices),
+}))
+
+export const workServicesRelations = relations(workServices, ({ one }) => ({
+  category: one(workCategories, { fields: [workServices.categoryId], references: [workCategories.id] }),
 }))
 
 export const jobsRelations = relations(jobs, ({ one, many }) => ({

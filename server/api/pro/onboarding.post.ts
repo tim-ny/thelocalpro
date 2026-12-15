@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { useDb } from '../../db'
-import { spProfiles } from '../../db/schema'
+import { locations, spProfiles, workCategories, workServices } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
 import { proOnboardingSchema } from '../../../shared/schemas/pro'
 
@@ -16,14 +16,34 @@ export default defineEventHandler(async (event) => {
 
   const input = parsed.data
   const db = useDb()
+
+  const [category] = await db.select({ id: workCategories.id }).from(workCategories).where(eq(workCategories.id, input.categoryId)).limit(1)
+  if (!category) throw createError({ statusCode: 422, statusMessage: 'Selected category was not found.' })
+
+  const [location] = await db.select({ id: locations.id, name: locations.name }).from(locations).where(eq(locations.id, input.locationId)).limit(1)
+  if (!location) throw createError({ statusCode: 422, statusMessage: 'Selected location was not found.' })
+
+  const uniqueServiceIds = [...new Set(input.serviceIds)]
+  const validServices = uniqueServiceIds.length
+    ? await db.select({ id: workServices.id }).from(workServices).where(inArray(workServices.id, uniqueServiceIds))
+    : []
+  if (validServices.length !== uniqueServiceIds.length) throw createError({ statusCode: 422, statusMessage: 'One or more selected specializations are invalid.' })
+
+  const uniqueAreaIds = [...new Set(input.serviceAreaLocationIds)].slice(0, 15)
+  if (uniqueAreaIds.length) {
+    const validAreas = await db.select({ id: locations.id }).from(locations).where(inArray(locations.id, uniqueAreaIds))
+    if (validAreas.length !== uniqueAreaIds.length) throw createError({ statusCode: 422, statusMessage: 'One or more selected service areas are invalid.' })
+  }
+
   const values = {
     userId,
     businessName: input.businessName.trim(),
-    industry: input.industry.trim(),
+    categoryId: input.categoryId,
     description: input.description?.trim() || null,
-    location: input.location.trim(),
-    serviceArea: input.serviceArea?.trim() || null,
-    specializations: JSON.stringify(input.specializations.map((s) => s.trim()).filter(Boolean)),
+    locationId: location.id,
+    location: location.name,
+    serviceAreaLocationIds: JSON.stringify(uniqueAreaIds),
+    serviceIds: JSON.stringify(uniqueServiceIds),
     yearsInBusiness: input.yearsInBusiness ?? null,
     website: input.website?.trim() || null,
     ownerName: input.ownerName.trim(),

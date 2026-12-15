@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
-import { categories } from '../../data/landing'
 
 definePageMeta({ middleware: 'pro-auth' })
 useSeoMeta({ title: 'Pro onboarding', robots: 'noindex, follow' })
 
-const { data, pending } = await useFetch('/api/pro/profile')
+type LocationOption = { id: number; name: string; town: string; region?: string | null; postcode?: string | null }
+type ServiceOption = { id: number; name: string }
+type CategoryOption = { id: number; name: string; services: ServiceOption[] }
 
-const industryOptions = [...categories.map((c) => ({ label: c.name, value: c.slug })), { label: 'Other', value: 'other' }]
+const { data, pending } = await useFetch('/api/pro/profile')
+const { data: catData } = await useFetch<{ categories: CategoryOption[] }>('/api/work-categories')
 
 const state = reactive({
   businessName: '',
-  industry: '',
+  categoryId: undefined as number | undefined,
   description: '',
-  location: '',
-  serviceArea: '',
-  specializationsText: '',
+  locationId: undefined as number | undefined,
+  serviceAreaLocationIds: [] as number[],
+  serviceIds: [] as number[],
   yearsInBusiness: undefined as number | undefined,
   website: '',
   ownerName: '',
@@ -25,61 +27,85 @@ const state = reactive({
   insuranceProvider: '',
 })
 
+const categoryOptions = computed(() => catData.value?.categories ?? [])
+const selectedCategory = computed(() => categoryOptions.value.find(c => c.id === state.categoryId))
+const serviceOptions = computed(() => selectedCategory.value?.services ?? [])
+
+const locationQuery = ref('')
+const areaQuery = ref('')
+const { data: locationResults, refresh: refreshLocations } = await useAsyncData('pro-location-options', () => $fetch<{ locations: LocationOption[] }>('/api/locations', { query: { q: locationQuery.value || undefined } }), { watch: [locationQuery] })
+const { data: areaResults, refresh: refreshAreas } = await useAsyncData('pro-area-options', () => $fetch<{ locations: LocationOption[] }>('/api/locations', { query: { q: areaQuery.value || undefined } }), { watch: [areaQuery] })
+const locationOptions = computed(() => locationResults.value?.locations ?? [])
+const areaOptions = computed(() => areaResults.value?.locations ?? [])
+
+const selectedLocation = ref<LocationOption | undefined>(undefined)
+const selectedAreas = ref<LocationOption[]>([])
+const locating = ref(false)
+
 watch(data, (value) => {
   if (!value) return
   if (!state.ownerName) state.ownerName = value.profile?.ownerName || value.user?.name || ''
   if (!state.ownerEmail) state.ownerEmail = value.profile?.ownerEmail || value.user?.email || ''
   if (!state.ownerPhone) state.ownerPhone = value.profile?.ownerPhone || value.user?.phone || ''
-  if (value.profile) {
-    state.businessName = state.businessName || value.profile.businessName || ''
-    state.industry = state.industry || value.profile.industry || ''
-    state.description = state.description || value.profile.description || ''
-    state.location = state.location || value.profile.location || ''
-    state.serviceArea = state.serviceArea || value.profile.serviceArea || ''
-    state.specializationsText = state.specializationsText || ((value.profile.specializations as string[]) || []).join(', ')
-    state.yearsInBusiness = state.yearsInBusiness ?? (value.profile.yearsInBusiness ?? undefined)
-    state.website = state.website || value.profile.website || ''
-    state.licenseNumber = state.licenseNumber || value.profile.licenseNumber || ''
-    state.insuranceProvider = state.insuranceProvider || value.profile.insuranceProvider || ''
+  const p = value.profile as any
+  if (p) {
+    state.businessName = state.businessName || p.businessName || ''
+    state.categoryId = state.categoryId ?? p.categoryId ?? undefined
+    state.description = state.description || p.description || ''
+    state.locationId = state.locationId ?? p.locationId ?? undefined
+    state.serviceAreaLocationIds = state.serviceAreaLocationIds.length ? state.serviceAreaLocationIds : (p.serviceAreaLocationIds || [])
+    state.serviceIds = state.serviceIds.length ? state.serviceIds : (p.serviceIds || [])
+    state.yearsInBusiness = state.yearsInBusiness ?? (p.yearsInBusiness ?? undefined)
+    state.website = state.website || p.website || ''
+    state.licenseNumber = state.licenseNumber || p.licenseNumber || ''
+    state.insuranceProvider = state.insuranceProvider || p.insuranceProvider || ''
+    if (p.location && !selectedLocation.value) selectedLocation.value = { id: p.locationId, name: p.location, town: '' }
+    if (Array.isArray(p.serviceAreas) && !selectedAreas.value.length) selectedAreas.value = p.serviceAreas
   }
 }, { immediate: true })
+
+watch(selectedLocation, (v) => { state.locationId = v?.id })
+watch(selectedAreas, (v) => { state.serviceAreaLocationIds = v.map(x => x.id).slice(0, 15) }, { deep: true })
+watch(() => state.categoryId, () => { state.serviceIds = state.serviceIds.filter(id => serviceOptions.value.some(s => s.id === id)) })
 
 const submitting = ref(false)
 const notice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
 
-function validate(s: Partial<typeof state>): FormError[] {
+function validate(s: any): FormError[] {
   const errors: FormError[] = []
   if (!s.businessName?.trim()) errors.push({ name: 'businessName', message: 'Business name is required.' })
-  if (!s.industry?.trim()) errors.push({ name: 'industry', message: 'Select an industry.' })
-  if (!s.location?.trim()) errors.push({ name: 'location', message: 'Location is required.' })
-  const specs = (s.specializationsText || '').split(',').map(v => v.trim()).filter(Boolean)
-  if (!specs.length) errors.push({ name: 'specializationsText', message: 'Add at least one specialization.' })
+  if (!s.categoryId) errors.push({ name: 'categoryId', message: 'Select a work category.' })
+  if (!s.locationId) errors.push({ name: 'locationId', message: 'Select a business location.' })
+  if (!s.serviceIds?.length) errors.push({ name: 'serviceIds', message: 'Select at least one specialization.' })
+  if ((s.serviceIds?.length || 0) > 10) errors.push({ name: 'serviceIds', message: 'Select up to 10 specializations.' })
+  if ((s.serviceAreaLocationIds?.length || 0) > 15) errors.push({ name: 'serviceAreaLocationIds', message: 'Select up to 15 service areas.' })
   if (!s.ownerName?.trim()) errors.push({ name: 'ownerName', message: 'Owner/contact name is required.' })
   if (!s.ownerEmail?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.ownerEmail)) errors.push({ name: 'ownerEmail', message: 'Valid owner email is required.' })
   if (!s.ownerPhone?.trim()) errors.push({ name: 'ownerPhone', message: 'Owner phone is required.' })
   return errors
 }
 
+async function detectLocation() {
+  if (!navigator.geolocation) return
+  locating.value = true
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    try {
+      const res = await $fetch<{ locations: LocationOption[] }>('/api/locations', { query: { lat: pos.coords.latitude, lng: pos.coords.longitude, limit: 1 } })
+      if (res.locations[0]) { selectedLocation.value = res.locations[0]; locationQuery.value = res.locations[0].name; await refreshLocations() }
+    } finally { locating.value = false }
+  }, () => { locating.value = false }, { enableHighAccuracy: false, timeout: 10000 })
+}
+
 async function onSubmit(_event: FormSubmitEvent<typeof state>) {
   submitting.value = true
   notice.value = null
   try {
-    const specializations = state.specializationsText.split(',').map(v => v.trim()).filter(Boolean)
-    await $fetch('/api/pro/onboarding', {
-      method: 'POST',
-      body: {
-        ...state,
-        yearsInBusiness: state.yearsInBusiness ? Number(state.yearsInBusiness) : undefined,
-        specializations,
-      },
-    })
+    await $fetch('/api/pro/onboarding', { method: 'POST', body: { ...state } })
     await navigateTo('/pro')
   } catch (e: unknown) {
     const err = e as { data?: { statusMessage?: string }; message?: string }
     notice.value = { color: 'error', title: 'Could not save onboarding', description: err.data?.statusMessage || err.message || 'Please try again.' }
-  } finally {
-    submitting.value = false
-  }
+  } finally { submitting.value = false }
 }
 </script>
 
@@ -89,48 +115,53 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
       <div class="mb-8">
         <p class="text-sm font-medium text-primary">Service provider onboarding</p>
         <h1 class="mt-2 text-3xl font-semibold tracking-tight text-highlighted sm:text-4xl">Set up your business profile</h1>
-        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">First-time onboarding is free. Add your business and contact details so customers can trust and find your services.</p>
+        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">First-time onboarding is free. Choose your location, service areas, and specializations so customers can find you.</p>
       </div>
 
       <UCard v-if="pending"><USkeleton class="h-64 w-full" /></UCard>
 
       <UForm v-else :state="state" :validate="validate" class="space-y-6" @submit="onSubmit">
         <UCard variant="outline">
-          <template #header>
-            <div class="flex items-center gap-2"><UIcon name="i-lucide-building-2" class="size-4 text-primary" /><h2 class="font-semibold text-highlighted">Business details</h2></div>
-          </template>
+          <template #header><div class="flex items-center gap-2"><UIcon name="i-lucide-building-2" class="size-4 text-primary" /><h2 class="font-semibold text-highlighted">Business details</h2></div></template>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <UFormField label="Business name" name="businessName" required class="sm:col-span-2">
               <UInput v-model="state.businessName" icon="i-lucide-building-2" placeholder="Acme Plumbing Services" class="w-full" />
             </UFormField>
-            <UFormField label="Industry" name="industry" required>
-              <USelect v-model="state.industry" :items="industryOptions" value-key="value" label-key="label" placeholder="Select industry" class="w-full" />
+            <UFormField label="Work category" name="categoryId" required>
+              <USelectMenu v-model="state.categoryId" :items="categoryOptions" value-key="id" label-key="name" placeholder="Select category" class="w-full" />
             </UFormField>
             <UFormField label="Years in business" name="yearsInBusiness">
               <UInput v-model="state.yearsInBusiness" type="number" min="0" max="100" icon="i-lucide-calendar" placeholder="5" class="w-full" />
             </UFormField>
-            <UFormField label="Location" name="location" required>
-              <UInput v-model="state.location" icon="i-lucide-map-pin" placeholder="City or area" class="w-full" />
+
+            <UFormField label="Business location" name="locationId" required class="sm:col-span-2">
+              <div class="space-y-2">
+                <div class="flex justify-end">
+                  <UButton type="button" label="Use my location" icon="i-lucide-locate-fixed" color="neutral" variant="ghost" size="xs" :loading="locating" @click="detectLocation" />
+                </div>
+                <UInputMenu v-model="selectedLocation" v-model:query="locationQuery" :items="locationOptions" label-key="name" ignore-filter placeholder="Search available locations" icon="i-lucide-map-pin" class="w-full" />
+              </div>
             </UFormField>
-            <UFormField label="Service area" name="serviceArea">
-              <UInput v-model="state.serviceArea" icon="i-lucide-map" placeholder="Areas you serve" class="w-full" />
+
+            <UFormField label="Service areas" name="serviceAreaLocationIds" help="Select up to 15 locations you serve." class="sm:col-span-2">
+              <UInputMenu v-model="selectedAreas" v-model:query="areaQuery" :items="areaOptions" label-key="name" ignore-filter multiple placeholder="Select service areas" icon="i-lucide-map" class="w-full" />
             </UFormField>
-            <UFormField label="Specializations" name="specializationsText" required help="Comma-separated (e.g. leak repair, drain cleaning, water heaters)" class="sm:col-span-2">
-              <UInput v-model="state.specializationsText" icon="i-lucide-wrench" placeholder="Leak repair, drain cleaning, installations" class="w-full" />
+
+            <UFormField label="Specializations / services" name="serviceIds" required help="Pick up to 10 services you offer." class="sm:col-span-2">
+              <USelectMenu v-model="state.serviceIds" :items="serviceOptions" value-key="id" label-key="name" multiple placeholder="Select specializations" class="w-full" />
             </UFormField>
+
             <UFormField label="Website" name="website" class="sm:col-span-2">
               <UInput v-model="state.website" icon="i-lucide-globe" placeholder="https://yourbusiness.com" class="w-full" />
             </UFormField>
             <UFormField label="Business description" name="description" class="sm:col-span-2">
-              <UTextarea v-model="state.description" :rows="4" placeholder="Tell customers what you do, your experience, and what makes your service reliable." class="w-full" />
+              <UTextarea v-model="state.description" :rows="4" placeholder="Tell customers what you do and what makes your service reliable." class="w-full" />
             </UFormField>
           </div>
         </UCard>
 
         <UCard variant="outline">
-          <template #header>
-            <div class="flex items-center gap-2"><UIcon name="i-lucide-user-round" class="size-4 text-primary" /><h2 class="font-semibold text-highlighted">Owner / contact details</h2></div>
-          </template>
+          <template #header><div class="flex items-center gap-2"><UIcon name="i-lucide-user-round" class="size-4 text-primary" /><h2 class="font-semibold text-highlighted">Owner / contact details</h2></div></template>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <UFormField label="Contact name" name="ownerName" required>
               <UInput v-model="state.ownerName" icon="i-lucide-user" placeholder="Full name" class="w-full" />
@@ -145,9 +176,7 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
         </UCard>
 
         <UCard variant="outline">
-          <template #header>
-            <div class="flex items-center gap-2"><UIcon name="i-lucide-shield-check" class="size-4 text-primary" /><h2 class="font-semibold text-highlighted">Verification details (optional)</h2></div>
-          </template>
+          <template #header><div class="flex items-center gap-2"><UIcon name="i-lucide-shield-check" class="size-4 text-primary" /><h2 class="font-semibold text-highlighted">Verification details (optional)</h2></div></template>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <UFormField label="License number" name="licenseNumber">
               <UInput v-model="state.licenseNumber" icon="i-lucide-file-badge" placeholder="License / registration number" class="w-full" />

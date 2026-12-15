@@ -82,9 +82,9 @@ const needsOnboarding = computed(() => !profile.value?.onboardingCompleted)
             </template>
             <dl v-if="profile" class="space-y-4 text-sm">
               <div><dt class="text-muted">Business name</dt><dd class="mt-1 font-medium text-highlighted">{{ profile.businessName }}</dd></div>
-              <div><dt class="text-muted">Industry</dt><dd class="mt-1 font-medium text-highlighted">{{ profile.industry }}</dd></div>
-              <div><dt class="text-muted">Specializations</dt><dd class="mt-2 flex flex-wrap gap-2"><UBadge v-for="s in (profile.specializations as string[])" :key="s" color="neutral" variant="subtle">{{ s }}</UBadge></dd></div>
-              <div><dt class="text-muted">Service area</dt><dd class="mt-1 font-medium text-highlighted">{{ profile.serviceArea || '—' }}</dd></div>
+              <div><dt class="text-muted">Category</dt><dd class="mt-1 font-medium text-highlighted">{{ profile.category?.name || '—' }}</dd></div>
+              <div><dt class="text-muted">Specializations</dt><dd class="mt-2 flex flex-wrap gap-2"><UBadge v-for="s in (profile.services || [])" :key="s.id" color="neutral" variant="subtle">{{ s.name }}</UBadge><span v-if="!profile.services?.length" class="text-muted">—</span></dd></div>
+              <div><dt class="text-muted">Service areas</dt><dd class="mt-2 flex flex-wrap gap-2"><UBadge v-for="a in (profile.serviceAreas || [])" :key="a.id" color="neutral" variant="subtle">{{ a.name }}</UBadge><span v-if="!profile.serviceAreas?.length" class="text-muted">—</span></dd></div>
               <div><dt class="text-muted">Website</dt><dd class="mt-1 font-medium text-highlighted">{{ profile.website || '—' }}</dd></div>
             </dl>
             <p v-else class="text-sm text-muted">No business profile yet. Complete onboarding to add your details.</p>
