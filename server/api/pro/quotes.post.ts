@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { useDb } from '../../db'
 import { jobs, quotes } from '../../db/schema'
-import { asUserId } from '../../utils/verification'
+import { requireBusinessSession } from '../../utils/business-access'
 
 const schema = z.object({
   jobId: z.coerce.number().int().positive(),
@@ -10,9 +10,7 @@ const schema = z.object({
 })
 
 export default defineEventHandler(async (event) => {
-  const session = await requireUserSession(event)
-  if (session.user.role !== 'business') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
-  const userId = asUserId(session.user.id)
+  const { userId } = await requireBusinessSession(event, 'manage_jobs')
   const parsed = schema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid quote details.' })
 

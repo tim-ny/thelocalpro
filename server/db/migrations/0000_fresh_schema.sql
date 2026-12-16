@@ -145,6 +145,23 @@ CREATE TABLE "businesses" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "business_invites" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"business_id" integer NOT NULL,
+	"email" varchar(320) NOT NULL,
+	"name" varchar(255),
+	"phone" varchar(50),
+	"token_hash" varchar(64) NOT NULL,
+	"member_role" "business_member_role" DEFAULT 'assistant' NOT NULL,
+	"can_manage_business" boolean DEFAULT false NOT NULL,
+	"can_manage_jobs" boolean DEFAULT true NOT NULL,
+	"can_message" boolean DEFAULT true NOT NULL,
+	"can_view_financials" boolean DEFAULT false NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"accepted_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "business_members" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"business_id" integer NOT NULL,
@@ -177,6 +194,7 @@ ALTER TABLE "quotes" ADD CONSTRAINT "quotes_job_id_jobs_id_fk" FOREIGN KEY ("job
 ALTER TABLE "quotes" ADD CONSTRAINT "quotes_pro_id_users_id_fk" FOREIGN KEY ("pro_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "verification_codes" ADD CONSTRAINT "verification_codes_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "businesses" ADD CONSTRAINT "businesses_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "business_invites" ADD CONSTRAINT "business_invites_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_members" ADD CONSTRAINT "business_members_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "business_members" ADD CONSTRAINT "business_members_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "job_matches" ADD CONSTRAINT "job_matches_job_id_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."jobs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -200,6 +218,9 @@ CREATE INDEX "businesses_category_id_index" ON "businesses" USING btree ("catego
 CREATE INDEX "businesses_location_id_index" ON "businesses" USING btree ("location_id");--> statement-breakpoint
 CREATE INDEX "businesses_plan_index" ON "businesses" USING btree ("plan");--> statement-breakpoint
 CREATE INDEX "businesses_created_at_index" ON "businesses" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "business_invites_business_id_index" ON "business_invites" USING btree ("business_id");--> statement-breakpoint
+CREATE INDEX "business_invites_email_index" ON "business_invites" USING btree ("email");--> statement-breakpoint
+CREATE INDEX "business_invites_token_hash_index" ON "business_invites" USING btree ("token_hash");--> statement-breakpoint
 CREATE UNIQUE INDEX "business_members_user_id_unique" ON "business_members" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "business_members_business_id_user_id_unique" ON "business_members" USING btree ("business_id","user_id");--> statement-breakpoint
 CREATE INDEX "business_members_business_id_index" ON "business_members" USING btree ("business_id");--> statement-breakpoint

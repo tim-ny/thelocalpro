@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { useDb } from '../../db'
 import { jobs, jobMatches, locations, messages, quotes, businesses, users, workCategories } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
+import { getActiveBusinessContext } from '../../utils/business-access'
 
 function safeJsonNumberArray(value: string | null | undefined): number[] {
   try { const parsed = JSON.parse(value || '[]'); return Array.isArray(parsed) ? parsed.filter((v) => Number.isInteger(v)) : [] } catch { return [] }
@@ -17,9 +18,9 @@ export default defineEventHandler(async (event) => {
   const [user] = await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.id, userId)).limit(1)
   if (!user) throw createError({ statusCode: 404, statusMessage: 'Account not found' })
 
-  const rows = await db.select().from(businesses).where(eq(businesses.userId, userId)).orderBy(desc(businesses.createdAt))
-  const activeId = (session as any).activeBusinessId
-  const profile = rows.find(b => b.id === activeId) || rows[0] || null
+  const ctx = await getActiveBusinessContext(userId, (session as any).activeBusinessId)
+  const rows = ctx.list
+  const profile = ctx.active
 
   let category: { id: number; name: string; slug: string } | null = null
   let businessCoords: { lat: number; lng: number } | null = null
@@ -75,5 +76,6 @@ export default defineEventHandler(async (event) => {
     inProgressJobs,
     recentMessages,
     stats: { eligible: eligibleJobs.length, quoted: quotedJobs.length, inProgress: inProgressJobs.length, unreadMessages: Number(unreadRows[0]?.count ?? 0) },
+    permissions: { isOwner: ctx.isOwner, canManageBusiness: ctx.canManageBusiness, canManageJobs: ctx.canManageJobs, canMessage: ctx.canMessage, canViewFinancials: ctx.canViewFinancials },
   }
 })

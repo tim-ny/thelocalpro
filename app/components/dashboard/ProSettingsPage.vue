@@ -35,7 +35,7 @@ const resendingEmail = ref(false)
 
 const { data: teamData, refresh: refreshTeam } = useAsyncData('pro-team', () => requestFetch('/api/pro/team'), { lazy: true, default: () => ({ members: [] }) })
 const teamMembers = computed(() => (teamData.value as any)?.members || [])
-const newWorker = reactive({ name: '', email: '', phone: '', password: '', canManageBusiness: false, canManageJobs: true, canMessage: true, canViewFinancials: false })
+const newWorker = reactive({ name: '', email: '', phone: '', canManageBusiness: false, canManageJobs: true, canMessage: true, canViewFinancials: false })
 const addingWorker = ref(false)
 const teamNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
 
@@ -44,8 +44,8 @@ async function addWorker() {
   teamNotice.value = null
   try {
     await $fetch('/api/pro/team', { method: 'POST', body: { ...newWorker } })
-    newWorker.name = ''; newWorker.email = ''; newWorker.phone = ''; newWorker.password = ''
-    teamNotice.value = { color: 'success', title: 'Worker added', description: 'They can log in with the email and password you set.' }
+    newWorker.name = ''; newWorker.email = ''; newWorker.phone = ''
+    teamNotice.value = { color: 'success', title: 'Invite sent', description: 'The worker will receive an email invite to set their password and join this business.' }
     await refreshTeam()
   } catch (e: any) {
     teamNotice.value = { color: 'error', title: 'Could not add worker', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
@@ -446,7 +446,6 @@ async function onLogoChange(e: Event) {
                   <UFormField label="Name"><UInput v-model="newWorker.name" class="w-full" /></UFormField>
                   <UFormField label="Email"><UInput v-model="newWorker.email" type="email" class="w-full" /></UFormField>
                   <UFormField label="Phone"><UInput v-model="newWorker.phone" class="w-full" /></UFormField>
-                  <UFormField label="Temporary password"><UInput v-model="newWorker.password" type="password" class="w-full" /></UFormField>
                 </div>
                 <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <UCheckbox v-model="newWorker.canManageJobs" label="Can manage jobs/quotes" />
@@ -455,7 +454,7 @@ async function onLogoChange(e: Event) {
                   <UCheckbox v-model="newWorker.canViewFinancials" label="Can view financials" />
                 </div>
                 <UAlert v-if="teamNotice" class="mt-4" :color="teamNotice.color" variant="subtle" :title="teamNotice.title" :description="teamNotice.description" />
-                <div class="mt-4 flex justify-end"><UButton label="Add worker" icon="i-lucide-user-plus" :loading="addingWorker" @click="addWorker" /></div>
+                <div class="mt-4 flex justify-end"><UButton label="Send invite" icon="i-lucide-user-plus" :loading="addingWorker" @click="addWorker" /></div>
               </div>
             </div>
 

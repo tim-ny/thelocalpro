@@ -281,6 +281,31 @@ export const verificationCodesRelations = relations(verificationCodes, ({ one })
   user: one(users, { fields: [verificationCodes.userId], references: [users.id] }),
 }))
 
+export const businessInvites = pgTable(
+  'business_invites',
+  {
+    id: serial('id').primaryKey(),
+    businessId: integer('business_id').notNull().references(() => businesses.id, { onDelete: 'cascade' }),
+    email: varchar('email', { length: 320 }).notNull(),
+    name: varchar('name', { length: 255 }),
+    phone: varchar('phone', { length: 50 }),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+    memberRole: businessMemberRoleEnum('member_role').notNull().default('assistant'),
+    canManageBusiness: boolean('can_manage_business').notNull().default(false),
+    canManageJobs: boolean('can_manage_jobs').notNull().default(true),
+    canMessage: boolean('can_message').notNull().default(true),
+    canViewFinancials: boolean('can_view_financials').notNull().default(false),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('business_invites_business_id_index').on(table.businessId),
+    index('business_invites_email_index').on(table.email),
+    index('business_invites_token_hash_index').on(table.tokenHash),
+  ],
+)
+
 export const businessMembers = pgTable(
   'business_members',
   {
@@ -369,3 +394,5 @@ export type NewJobMatch = typeof jobMatches.$inferInsert
 
 export type BusinessMember = typeof businessMembers.$inferSelect
 export type NewBusinessMember = typeof businessMembers.$inferInsert
+
+export type BusinessInvite = typeof businessInvites.$inferSelect
