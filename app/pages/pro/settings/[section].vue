@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'dashboard', middleware: 'pro-auth' })
+definePageMeta({ layout: 'dashboard', middleware: 'pro-onboarded' })
 const route = useRoute()
 const section = String(route.params.section || 'personal')
 const map: Record<string, string> = {

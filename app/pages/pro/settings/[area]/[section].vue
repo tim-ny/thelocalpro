@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'dashboard', middleware: 'pro-auth' })
+definePageMeta({ layout: 'dashboard', middleware: 'pro-onboarded' })
 useSeoMeta({ title: 'Settings', robots: 'noindex, follow' })
 </script>
 

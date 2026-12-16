@@ -97,10 +97,11 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
   notice.value = null
   try {
     await $fetch('/api/pro/onboarding', { method: 'POST', body: { ...state } })
+    await refreshNuxtData('pro-onboarding-check')
+    await refreshNuxtData('pro-profile-settings')
     if (props.mode === 'settings') {
       notice.value = { color: 'success', title: 'Business profile updated', description: 'Your changes have been saved.' }
       await refreshNuxtData('pro-dashboard')
-      await refreshNuxtData('pro-profile-settings')
     } else {
       await navigateTo('/pro/jobs')
     }

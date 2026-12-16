@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'dashboard', middleware: 'pro-auth' })
+definePageMeta({ layout: 'dashboard', middleware: 'pro-onboarded' })
 useSeoMeta({ title: 'Jobs to quote', robots: 'noindex, follow' })
 
 const quoteOpen = ref(false)

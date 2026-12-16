@@ -4,7 +4,7 @@ useSeoMeta({ title: 'Pro onboarding', robots: 'noindex, follow' })
 
 const { data } = await useFetch('/api/pro/profile')
 if (data.value?.profile?.onboardingCompleted) {
-  await navigateTo('/pro/settings/business', { replace: true })
+  await navigateTo('/pro/jobs', { replace: true })
 }
 </script>
 
