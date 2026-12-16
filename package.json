@@ -18,6 +18,7 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:check": "drizzle-kit check",
+    "db:seed:demo": "node scripts/seed-demo-dashboard.mjs",
     "test:a11y": "node scripts/check-landing-a11y.mjs"
   },
   "dependencies": {

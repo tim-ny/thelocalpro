@@ -9,7 +9,7 @@ const { open: openPostJobModal } = usePostJobModal()
 const tabs = [
   { label: 'Active jobs', value: 'active', to: '/active-jobs', icon: 'i-lucide-circle-dot' },
   { label: 'Quoted jobs', value: 'quoted', to: '/quoted-jobs', icon: 'i-lucide-badge-dollar-sign' },
-  { label: 'In progress', value: 'in-progress', to: '/in-progress-jobs', icon: 'i-lucide-hammer' },
+  { label: 'Job history', value: 'in-progress', to: '/in-progress-jobs', icon: 'i-lucide-clipboard-list' },
   { label: 'Inbox', value: 'messages', to: '/inbox', icon: 'i-lucide-inbox' },
   { label: 'Settings', value: 'settings', to: '/settings', icon: 'i-lucide-settings' },
 ]
@@ -25,6 +25,7 @@ const memberSince = computed(() => profile.value?.memberSince ? new Intl.DateTim
 const activeJobs = computed(() => data.value?.activeJobs ?? [])
 const quotedJobs = computed(() => data.value?.quotedJobs ?? [])
 const inProgressJobs = computed(() => data.value?.inProgressJobs ?? [])
+const allJobs = computed(() => data.value?.allJobs ?? [])
 const recentMessages = computed(() => data.value?.recentMessages ?? [])
 const stats = computed(() => data.value?.stats ?? { active: 0, quoted: 0, inProgress: 0, unreadMessages: 0 })
 
@@ -60,12 +61,12 @@ async function goTab(value: string | number) {
     <!-- Desktop horizontal tab section. Every tab has its own route + deep-link URL. -->
     <UTabs :model-value="props.activeTab" :items="tabs" :content="false" class="mb-3 hidden overflow-x-auto lg:block" @update:model-value="goTab" />
 
-    <!-- Mobile primary action. Keep it above bottom navbar + clear of content. -->
-    <UButton icon="i-lucide-plus" label="Post a job" size="sm" class="fixed bottom-[calc(4.75rem+max(0.35rem,env(safe-area-inset-bottom)))] right-4 z-50 shadow-lg lg:hidden" @click="openPostJobModal" />
+    <!-- Mobile primary action. Keep it above bottom navbar + clear of content. Hidden on inbox to avoid covering the composer. -->
+    <UButton v-if="props.activeTab !== 'messages'" icon="i-lucide-plus" label="Post a job" size="sm" class="fixed bottom-[calc(4.75rem+max(0.35rem,env(safe-area-inset-bottom)))] right-4 z-50 shadow-lg lg:hidden" @click="openPostJobModal" />
 
     <!-- Mobile bottom navbar. -->
-    <nav class="fixed inset-x-0 bottom-0 z-50 border-t border-default bg-default/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden" aria-label="Mobile dashboard primary navigation"><ul class="grid grid-cols-4"><li v-for="item in tabs.filter(item => item.value !== 'settings')" :key="item.value"><NuxtLink :to="item.to" class="flex w-full flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px] font-medium" :class="props.activeTab === item.value ? 'text-primary' : 'text-muted'" :aria-current="props.activeTab === item.value ? 'page' : undefined"><UIcon :name="item.icon" class="size-5" /><span>{{ item.value === 'active' ? 'Active' : item.value === 'quoted' ? 'Quoted' : item.value === 'in-progress' ? 'Work' : 'Inbox' }}</span></NuxtLink></li></ul></nav>
+    <nav class="fixed inset-x-0 bottom-0 z-50 border-t border-default bg-default/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden" aria-label="Mobile dashboard primary navigation"><ul class="grid grid-cols-4"><li v-for="item in tabs.filter(item => item.value !== 'settings')" :key="item.value"><NuxtLink :to="item.to" class="flex w-full flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px] font-medium" :class="props.activeTab === item.value ? 'text-primary' : 'text-muted'" :aria-current="props.activeTab === item.value ? 'page' : undefined"><UIcon :name="item.icon" class="size-5" /><span>{{ item.value === 'active' ? 'Active' : item.value === 'quoted' ? 'Quoted' : item.value === 'in-progress' ? 'History' : 'Inbox' }}</span></NuxtLink></li></ul></nav>
 
-    <div class="min-h-72 pb-32 lg:pb-0"><slot :profile="profile" :stats="stats" :pending="pending" :refresh="refresh" :active-jobs="activeJobs" :quoted-jobs="quotedJobs" :in-progress-jobs="inProgressJobs" :recent-messages="recentMessages" /></div>
+    <div class="min-h-72 pb-32 lg:pb-0"><slot :profile="profile" :stats="stats" :pending="pending" :refresh="refresh" :active-jobs="activeJobs" :quoted-jobs="quotedJobs" :in-progress-jobs="inProgressJobs" :all-jobs="allJobs" :recent-messages="recentMessages" /></div>
   </UContainer>
 </template>

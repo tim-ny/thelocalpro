@@ -8,6 +8,16 @@ export interface DashboardJobAttachment {
   size: number
 }
 
+export interface DashboardJobQuote {
+  id: number
+  proId: number
+  proName: string | null
+  businessName: string | null
+  amount: number
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn'
+  createdAt: string
+}
+
 export interface DashboardJob {
   id: number
   title: string
@@ -21,8 +31,13 @@ export interface DashboardJob {
   createdAt: string
   updatedAt: string
   attachments?: DashboardJobAttachment[]
+  quotes?: DashboardJobQuote[]
+  quoteCount?: number
   // Demo-only extras used by the customer job cards.
   matchedPros?: number
+  // Pro-facing context for jobs the business has quoted/handled.
+  myQuoteAmount?: number | null
+  myQuoteStatus?: DashboardJobQuote['status'] | null
 }
 
 export interface DashboardMessage {
@@ -61,6 +76,7 @@ export interface DashboardResponse {
   activeJobs: DashboardJob[]
   quotedJobs: DashboardJob[]
   inProgressJobs: DashboardJob[]
+  allJobs: DashboardJob[]
   recentMessages: DashboardMessage[]
   stats: DashboardStats
 }

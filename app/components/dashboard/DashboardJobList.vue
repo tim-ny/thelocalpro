@@ -12,6 +12,7 @@ const props = withDefaults(
     actionTo?: string
     actionLabel?: string
     actionClick?: () => void
+    showQuotes?: boolean
   }>(),
   {
     jobs: () => [],
@@ -20,6 +21,7 @@ const props = withDefaults(
     actionTo: '/post-job',
     actionLabel: 'Post a job',
     actionClick: undefined,
+    showQuotes: false,
   },
 )
 
@@ -254,7 +256,37 @@ function postedLabel(value: string): string {
               </span>
             </div>
 
+            <div v-if="props.showQuotes && job.quotes?.length" class="mt-4 space-y-2 rounded-lg border border-default bg-elevated/30 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-sm font-medium text-highlighted">Quotes ({{ job.quotes.length }})</p>
+                <p class="text-xs text-muted">Compare and choose the best fit</p>
+              </div>
+              <div class="space-y-2">
+                <div v-for="q in job.quotes" :key="q.id" class="flex flex-col gap-2 rounded-md border border-default bg-default p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-medium text-highlighted">{{ q.businessName || q.proName || 'Pro' }}</p>
+                    <p class="text-xs text-muted">{{ q.proName || 'Business owner' }} · {{ new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(q.createdAt)) }}</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <UBadge color="neutral" variant="subtle" class="capitalize">{{ q.status }}</UBadge>
+                    <p class="text-sm font-semibold text-highlighted">{{ formatMoney(q.amount) }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <ul class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <li v-if="!props.showQuotes && (job.quoteCount || 0) > 0" class="inline-flex items-center gap-1.5 rounded-md bg-info/10 px-2 py-1 font-medium text-info ring-1 ring-inset ring-info/15">
+                <UIcon name="i-lucide-badge-dollar-sign" class="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{{ job.quoteCount }} {{ job.quoteCount === 1 ? 'quote' : 'quotes' }}</span>
+              </li>
+              <li
+                v-if="job.myQuoteStatus"
+                class="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2 py-1 text-muted ring-1 ring-inset ring-default"
+              >
+                <UIcon name="i-lucide-receipt" class="size-3.5 shrink-0 text-primary/80" aria-hidden="true" />
+                <span>Your quote: {{ job.myQuoteStatus }}<template v-if="job.myQuoteAmount"> · KES {{ (job.myQuoteAmount / 100).toLocaleString() }}</template></span>
+              </li>
               <li
                 class="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 font-medium text-primary ring-1 ring-inset ring-primary/15"
               >

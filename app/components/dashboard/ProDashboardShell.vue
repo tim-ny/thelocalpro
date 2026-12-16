@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import type { DashboardJob, DashboardMessage } from '../../../shared/types/dashboard'
+
 type ProTab = 'jobs' | 'quoted' | 'in-progress' | 'messages' | 'settings'
 type ProDashboardResponse = {
   business: { id: number | null; name: string; logo: string | null; location: string | null; category: string | null }
   businesses?: { id: number; name: string; logo: string | null; location: string | null }[]
   activeBusinessId?: number | null
   owner: { name: string | null; email: string }
-  eligibleJobs: any[]
-  quotedJobs: any[]
-  inProgressJobs: any[]
-  recentMessages: any[]
+  eligibleJobs: DashboardJob[]
+  quotedJobs: DashboardJob[]
+  inProgressJobs: DashboardJob[]
+  handledJobs?: DashboardJob[]
+  recentMessages: DashboardMessage[]
   stats: { eligible: number; quoted: number; inProgress: number; unreadMessages: number }
 }
 
@@ -22,7 +25,7 @@ const tabs = [
 ]
 
 const requestFetch = useRequestFetch()
-const { data, status, error, refresh } = useAsyncData<ProDashboardResponse>('pro-dashboard', () => requestFetch('/api/pro/dashboard'), { lazy: true, default: () => (useNuxtData<ProDashboardResponse>('pro-dashboard').data.value ?? null) as any })
+const { data, status, error, refresh } = useAsyncData<ProDashboardResponse | null>('pro-dashboard', () => requestFetch('/api/pro/dashboard'), { lazy: true, default: () => useNuxtData<ProDashboardResponse>('pro-dashboard').data.value ?? null })
 const pending = computed(() => status.value === 'pending' && !data.value)
 const { user } = useUserSession()
 
@@ -32,6 +35,7 @@ const displayName = computed(() => business.value?.name || owner.value?.name || 
 const eligibleJobs = computed(() => data.value?.eligibleJobs ?? [])
 const quotedJobs = computed(() => data.value?.quotedJobs ?? [])
 const inProgressJobs = computed(() => data.value?.inProgressJobs ?? [])
+const handledJobs = computed(() => data.value?.handledJobs ?? [])
 const recentMessages = computed(() => data.value?.recentMessages ?? [])
 const stats = computed(() => data.value?.stats ?? { eligible: 0, quoted: 0, inProgress: 0, unreadMessages: 0 })
 const businesses = computed(() => data.value?.businesses ?? [])
@@ -74,7 +78,7 @@ async function goTab(value: string | number) {
               class="w-56"
               size="sm"
               :loading="switching"
-              @update:model-value="(v:any) => switchBusiness(Number(v))"
+              @update:model-value="(v: number | string | undefined) => switchBusiness(Number(v))"
             />
           </div>
           <p class="mt-0.5 truncate text-xs text-muted">{{ business?.category || 'Business' }}<span v-if="business?.location"> · {{ business.location }}</span></p>
@@ -110,7 +114,7 @@ async function goTab(value: string | number) {
     </nav>
 
     <div class="min-h-72 pb-24 lg:pb-0">
-      <slot :business="business" :owner="owner" :stats="stats" :pending="pending" :refresh="refresh" :eligible-jobs="eligibleJobs" :quoted-jobs="quotedJobs" :in-progress-jobs="inProgressJobs" :recent-messages="recentMessages" />
+      <slot :business="business" :owner="owner" :stats="stats" :pending="pending" :refresh="refresh" :eligible-jobs="eligibleJobs" :quoted-jobs="quotedJobs" :in-progress-jobs="inProgressJobs" :handled-jobs="handledJobs" :recent-messages="recentMessages" />
     </div>
   </UContainer>
 </template>
