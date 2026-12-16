@@ -3,11 +3,12 @@ import { z } from 'zod'
 import { useDb } from '../../db'
 import { locations, businesses, businessMembers, workCategories, workServices } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
+import { requireBusinessSession } from '../../utils/business-access'
 import { proOnboardingSchema } from '../../../shared/schemas/pro'
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
-  if (session.user.role !== 'business') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
+  if (session.user.role !== 'business') throw createError({ statusCode: 403, statusMessage: 'Business account required.' })
   const userId = asUserId(session.user.id)
 
   const body = await readBody(event)
@@ -17,7 +18,19 @@ export default defineEventHandler(async (event) => {
   }
 
   const input = parsed.data
+  // RBAC: creating first business is allowed for owner account; updating requires manage_business
   const db = useDb()
+  const existingOwned = await db.select({ id: businesses.id, userId: businesses.userId }).from(businesses).where(eq(businesses.userId, userId))
+  if (input.businessId) {
+    const target = existingOwned.find(b => b.id === input.businessId)
+    if (!target) {
+      // could be member - require permission
+      await requireBusinessSession(event, 'manage_business')
+    }
+  } else if (existingOwned.length > 0) {
+    // updating active/first owned business
+    await requireBusinessSession(event, 'manage_business')
+  }
 
   const [category] = await db.select({ id: workCategories.id }).from(workCategories).where(eq(workCategories.id, input.categoryId)).limit(1)
   if (!category) throw createError({ statusCode: 422, statusMessage: 'Selected category was not found.' })

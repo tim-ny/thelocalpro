@@ -5,6 +5,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { useDb } from '../../db'
 import { businesses } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
+import { requireBusinessSession } from '../../utils/business-access'
 import { enforceRateLimit } from '../../utils/rate-limit'
 
 const MAX_BYTES = 2 * 1024 * 1024
@@ -20,9 +21,7 @@ function safeExt(name: string, mimeType: string): string {
 }
 
 export default defineEventHandler(async (event) => {
-  const session = await requireUserSession(event)
-  if (session.user.role !== 'business') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
-  const userId = asUserId(session.user.id)
+  const { session, userId, active } = await requireBusinessSession(event, 'manage_business')
   await enforceRateLimit(event, 'pro-logo-upload', String(userId), 20, 60 * 60)
 
   const form = await readMultipartFormData(event)
@@ -38,11 +37,8 @@ export default defineEventHandler(async (event) => {
   await writeFile(join(dir, filename), file.data)
   const url = `/uploads/logos/${filename}`
 
+  if (!active) throw createError({ statusCode: 404, statusMessage: 'Business not found.' })
   const db = useDb()
-  const rows = await db.select({ id: businesses.id }).from(businesses).where(eq(businesses.userId, userId)).orderBy(desc(businesses.createdAt))
-  const activeId = (session as any).activeBusinessId
-  const target = rows.find(b => b.id === activeId) || rows[0]
-  if (!target) throw createError({ statusCode: 404, statusMessage: 'Business not found.' })
-  await db.update(businesses).set({ logo: url }).where(and(eq(businesses.id, target.id), eq(businesses.userId, userId)))
+  await db.update(businesses).set({ logo: url }).where(eq(businesses.id, active.id))
   return { logo: url }
 })

@@ -2,6 +2,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import { useDb } from '../../db'
 import { businesses, users, workCategories, workServices } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
+import { getActiveBusinessContext } from '../../utils/business-access'
 
 function safeJsonNumberArray(value: string | null | undefined): number[] {
   try { const parsed = JSON.parse(value || '[]'); return Array.isArray(parsed) ? parsed.filter((v) => Number.isInteger(v)) : [] } catch { return [] }
@@ -16,9 +17,9 @@ export default defineEventHandler(async (event) => {
   const [user] = await db.select({ id: users.id, email: users.email, name: users.name, phone: users.phone, avatar: users.avatar, emailVerifiedAt: users.emailVerifiedAt, phoneVerifiedAt: users.phoneVerifiedAt }).from(users).where(eq(users.id, userId)).limit(1)
   if (!user) throw createError({ statusCode: 404, statusMessage: 'Account not found' })
 
-  const rows = await db.select().from(businesses).where(eq(businesses.userId, userId)).orderBy(desc(businesses.createdAt))
-  const activeId = (session as any).activeBusinessId
-  const active = rows.find(b => b.id === activeId) || rows[0] || null
+  const ctx = await getActiveBusinessContext(userId, (session as any).activeBusinessId)
+  const rows = ctx.list
+  const active = ctx.active
 
   async function hydrate(profile: typeof rows[number] | null) {
     if (!profile) return null
@@ -33,7 +34,7 @@ export default defineEventHandler(async (event) => {
   const profile = await hydrate(active)
 
   // keep session activeBusinessId in sync
-  if (active && activeId !== active.id) {
+  if (active && (session as any).activeBusinessId !== active.id) {
     await replaceUserSession(event, { ...session, activeBusinessId: active.id } as any)
   }
 
@@ -42,5 +43,6 @@ export default defineEventHandler(async (event) => {
     profile,
     businesses: rows.map(b => ({ id: b.id, businessName: b.businessName, logo: b.logo, location: b.location, onboardingCompleted: !!b.onboardingCompletedAt })),
     activeBusinessId: active?.id ?? null,
+    permissions: { isOwner: ctx.isOwner, canManageBusiness: ctx.canManageBusiness, canManageJobs: ctx.canManageJobs, canMessage: ctx.canMessage, canViewFinancials: ctx.canViewFinancials },
   }
 })

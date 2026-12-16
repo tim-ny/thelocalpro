@@ -33,6 +33,29 @@ const verifyingCode = ref(false)
 const phoneNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
 const resendingEmail = ref(false)
 
+const { data: teamData, refresh: refreshTeam } = useAsyncData('pro-team', () => requestFetch('/api/pro/team'), { lazy: true, default: () => ({ members: [] }) })
+const teamMembers = computed(() => (teamData.value as any)?.members || [])
+const newWorker = reactive({ name: '', email: '', phone: '', password: '', canManageBusiness: false, canManageJobs: true, canMessage: true, canViewFinancials: false })
+const addingWorker = ref(false)
+const teamNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
+
+async function addWorker() {
+  addingWorker.value = true
+  teamNotice.value = null
+  try {
+    await $fetch('/api/pro/team', { method: 'POST', body: { ...newWorker } })
+    newWorker.name = ''; newWorker.email = ''; newWorker.phone = ''; newWorker.password = ''
+    teamNotice.value = { color: 'success', title: 'Worker added', description: 'They can log in with the email and password you set.' }
+    await refreshTeam()
+  } catch (e: any) {
+    teamNotice.value = { color: 'error', title: 'Could not add worker', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } finally { addingWorker.value = false }
+}
+
+async function removeWorker(id: number) {
+  try { await $fetch(`/api/pro/team/${id}`, { method: 'DELETE' }); await refreshTeam() } catch {}
+}
+
 const savingPassword = ref(false)
 const passwordNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
 const passwordState = reactive({ currentPassword: '', newPassword: '', confirmPassword: '' })
@@ -168,6 +191,7 @@ const ownerItems = [
 ]
 const businessItems = [
   { label: 'Business profile', value: 'profile', icon: 'i-lucide-building-2' },
+  { label: 'Team', value: 'team', icon: 'i-lucide-users' },
   { label: 'Notifications', value: 'notifications', icon: 'i-lucide-bell' },
   { label: 'Verification & security', value: 'security', icon: 'i-lucide-shield-check' },
   { label: 'Support', value: 'support', icon: 'i-lucide-life-buoy' },
@@ -397,6 +421,42 @@ async function onLogoChange(e: Event) {
               </div>
 
               <DashboardProBusinessProfileForm mode="settings" />
+            </div>
+
+            <div v-else-if="section === 'team'" class="space-y-6">
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <div class="flex items-center gap-2"><UIcon name="i-lucide-users" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Team / workers</h3></div>
+                <p class="mt-2 text-sm text-muted">Add assistants who can help manage this business. Workers belong to one business and get only the permissions you allow.</p>
+                <div class="mt-5 space-y-3">
+                  <div v-for="m in teamMembers" :key="m.id" class="flex flex-col gap-3 rounded-lg border border-default p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p class="text-sm font-medium text-highlighted">{{ m.name || m.email }} <UBadge size="xs" color="neutral" variant="subtle" :label="m.memberRole" class="ml-2" /></p>
+                      <p class="text-xs text-muted">{{ m.email }}</p>
+                      <p class="mt-1 text-xs text-muted">Perms: {{ [m.canManageBusiness && 'manage business', m.canManageJobs && 'jobs', m.canMessage && 'messages', m.canViewFinancials && 'financials'].filter(Boolean).join(', ') || 'none' }}</p>
+                    </div>
+                    <UButton v-if="m.memberRole !== 'owner'" label="Remove" size="xs" color="error" variant="ghost" @click="removeWorker(m.id)" />
+                  </div>
+                  <p v-if="!teamMembers.length" class="text-sm text-muted">No team members yet.</p>
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <h3 class="font-semibold text-highlighted">Add worker / assistant</h3>
+                <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <UFormField label="Name"><UInput v-model="newWorker.name" class="w-full" /></UFormField>
+                  <UFormField label="Email"><UInput v-model="newWorker.email" type="email" class="w-full" /></UFormField>
+                  <UFormField label="Phone"><UInput v-model="newWorker.phone" class="w-full" /></UFormField>
+                  <UFormField label="Temporary password"><UInput v-model="newWorker.password" type="password" class="w-full" /></UFormField>
+                </div>
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <UCheckbox v-model="newWorker.canManageJobs" label="Can manage jobs/quotes" />
+                  <UCheckbox v-model="newWorker.canMessage" label="Can message customers" />
+                  <UCheckbox v-model="newWorker.canManageBusiness" label="Can manage business details" />
+                  <UCheckbox v-model="newWorker.canViewFinancials" label="Can view financials" />
+                </div>
+                <UAlert v-if="teamNotice" class="mt-4" :color="teamNotice.color" variant="subtle" :title="teamNotice.title" :description="teamNotice.description" />
+                <div class="mt-4 flex justify-end"><UButton label="Add worker" icon="i-lucide-user-plus" :loading="addingWorker" @click="addWorker" /></div>
+              </div>
             </div>
 
             <div v-else-if="section === 'notifications'" class="rounded-xl border border-default bg-default p-5 sm:p-6">
