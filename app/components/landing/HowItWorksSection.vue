@@ -39,7 +39,7 @@ const steps = [
           <p class="text-sm font-medium text-primary">How it works</p>
           <h2 class="mt-3 text-3xl font-semibold tracking-tight text-highlighted sm:text-4xl">From photo to finished job.</h2>
         </div>
-        <UButton to="/post-job" label="Post a job" color="primary" variant="solid" size="md" class="w-fit" />
+        <UButton to="/post-job" label="Post a job" variant="solid" size="md" class="w-fit" />
       </div>
 
       <div class="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

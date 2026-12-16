@@ -61,7 +61,7 @@ async function goTab(value: string | number) {
     <UTabs :model-value="props.activeTab" :items="tabs" :content="false" class="mb-3 hidden overflow-x-auto lg:block" @update:model-value="goTab" />
 
     <!-- Mobile primary action. Keep it above bottom navbar + clear of content. -->
-    <UButton icon="i-lucide-plus" label="Post a job" color="primary" size="sm" class="fixed bottom-[calc(4.75rem+max(0.35rem,env(safe-area-inset-bottom)))] right-4 z-50 shadow-lg lg:hidden" @click="openPostJobModal" />
+    <UButton icon="i-lucide-plus" label="Post a job" size="sm" class="fixed bottom-[calc(4.75rem+max(0.35rem,env(safe-area-inset-bottom)))] right-4 z-50 shadow-lg lg:hidden" @click="openPostJobModal" />
 
     <!-- Mobile bottom navbar. -->
     <nav class="fixed inset-x-0 bottom-0 z-50 border-t border-default bg-default/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden" aria-label="Mobile dashboard primary navigation"><ul class="grid grid-cols-4"><li v-for="item in tabs.filter(item => item.value !== 'settings')" :key="item.value"><NuxtLink :to="item.to" class="flex w-full flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px] font-medium" :class="props.activeTab === item.value ? 'text-primary' : 'text-muted'" :aria-current="props.activeTab === item.value ? 'page' : undefined"><UIcon :name="item.icon" class="size-5" /><span>{{ item.value === 'active' ? 'Active' : item.value === 'quoted' ? 'Quoted' : item.value === 'in-progress' ? 'Work' : 'Inbox' }}</span></NuxtLink></li></ul></nav>

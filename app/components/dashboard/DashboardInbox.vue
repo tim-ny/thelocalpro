@@ -12,7 +12,7 @@ function formatDate(value: string): string {
   <section aria-labelledby="inbox-heading" class="min-w-0">
     <div class="flex items-center justify-between gap-3">
       <h2 id="inbox-heading" class="font-semibold tracking-tight text-highlighted">Inbox</h2>
-      <UButton to="/inbox" icon="i-lucide-arrow-right" label="Open inbox" size="sm" color="neutral" variant="ghost" :aria-label="unreadCount ? `Open inbox, ${unreadCount} unread notifications` : 'Open inbox'"><template #trailing><UBadge v-if="unreadCount" color="primary" size="xs">{{ unreadCount }}</UBadge></template></UButton>
+      <UButton to="/inbox" icon="i-lucide-arrow-right" label="Open inbox" size="sm" color="neutral" variant="ghost" :aria-label="unreadCount ? `Open inbox, ${unreadCount} unread notifications` : 'Open inbox'"><template #trailing><UBadge v-if="unreadCount" size="xs">{{ unreadCount }}</UBadge></template></UButton>
     </div>
 
     <div v-if="pending" class="mt-4 space-y-3"><USkeleton v-for="n in 3" :key="n" class="h-12 w-full" /></div>

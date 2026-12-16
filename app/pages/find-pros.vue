@@ -210,7 +210,6 @@ function resetFilters() {
               to="/post-job"
               label="Post a Job for Quotes"
               icon="i-lucide-file-text"
-              color="primary"
               variant="solid"
               size="lg"
             />
@@ -250,7 +249,6 @@ function resetFilters() {
             <UButton
               type="submit"
               label="Filter"
-              color="primary"
               variant="solid"
               icon="i-lucide-sliders-horizontal"
               class="self-end"
@@ -470,7 +468,6 @@ function resetFilters() {
           <UButton
             to="/post-job"
             label="Post your job"
-            color="primary"
             variant="solid"
             size="sm"
             class="self-start"

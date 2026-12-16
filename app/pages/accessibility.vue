@@ -79,7 +79,6 @@ const commitments = [
           :to="`mailto:${siteConfig.supportEmail}?subject=Accessibility%20feedback`"
           label="Email accessibility feedback"
           icon="i-lucide-mail"
-          color="primary"
         />
         <UButton to="/support" label="Contact support" color="neutral" variant="outline" />
       </div>

@@ -166,7 +166,6 @@ const highlights = [
               type="submit"
               block
               size="lg"
-              color="primary"
               label="Log in"
               trailing-icon="i-lucide-arrow-right"
               :loading="submitting"

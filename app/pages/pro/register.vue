@@ -93,7 +93,7 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
             </UFormField>
 
             <UAlert v-if="notice" :color="notice.color" variant="subtle" :title="notice.title" :description="notice.description" />
-            <UButton type="submit" block size="lg" color="primary" label="Create pro account" :loading="submitting" :ui="{ trailingIcon: 'ms-0' }" />
+            <UButton type="submit" block size="lg" label="Create pro account" :loading="submitting" :ui="{ trailingIcon: 'ms-0' }" />
           </UForm>
 
           <p class="mt-6 text-sm text-muted">Already have an account? <NuxtLink to="/login" class="font-medium text-primary hover:underline">Log in</NuxtLink></p>

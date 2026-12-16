@@ -67,7 +67,6 @@ const filteredCategories = computed(() => {
               to="/post-job"
               label="Post a Job"
               icon="i-lucide-file-text"
-              color="primary"
               variant="solid"
               size="lg"
             />
@@ -150,7 +149,6 @@ const filteredCategories = computed(() => {
           label="Post a project"
           icon="i-lucide-arrow-right"
           trailing
-          color="primary"
           variant="solid"
           size="lg"
           class="shrink-0"

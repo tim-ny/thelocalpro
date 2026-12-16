@@ -70,7 +70,6 @@ onMounted(() => {
         v-if="!loggedIn"
         to="/register"
         label="Start free"
-        color="primary"
         variant="solid"
         size="sm"
         trailing-icon="i-lucide-arrow-right"
@@ -80,7 +79,6 @@ onMounted(() => {
         v-if="loggedIn"
         to="/active-jobs"
         label="Dashboard"
-        color="primary"
         variant="solid"
         size="sm"
         icon="i-lucide-layout-dashboard"
@@ -117,14 +115,12 @@ onMounted(() => {
           v-if="!loggedIn"
           to="/register"
           label="Create customer account"
-          color="primary"
           block
           :ui="{ trailingIcon: 'ms-0' }"
         />
         <UButton
           to="/for-pros"
           label="Join as a Pro"
-          color="primary"
           variant="soft"
           block
           :ui="{ trailingIcon: 'ms-0' }"

@@ -53,7 +53,6 @@ const comparisonRows = [
             to="/post-job"
             label="Post a Job Free"
             icon="i-lucide-file-text"
-            color="primary"
             variant="solid"
             size="lg"
             class="shrink-0"

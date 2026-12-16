@@ -2,7 +2,9 @@
 const route = useRoute()
 
 const isLogin = computed(() => route.path === '/login')
-const isRegister = computed(() => route.path === '/register' || route.path === '/pro/register')
+const isRegister = computed(
+  () => route.path === '/register' || route.path === '/pro/register',
+)
 </script>
 
 <template>
@@ -14,7 +16,9 @@ const isRegister = computed(() => route.path === '/register' || route.path === '
       Skip to content
     </a>
 
-    <header class="sticky top-0 z-40 border-b border-default bg-default/90 backdrop-blur-md">
+    <header
+      class="sticky top-0 z-40 border-b border-default bg-default/90 backdrop-blur-md"
+    >
       <UContainer class="flex h-16 items-center justify-between gap-4">
         <NuxtLink to="/" aria-label="TheLocalPro home" class="shrink-0">
           <AppMark size="sm" />
@@ -39,7 +43,6 @@ const isRegister = computed(() => route.path === '/register' || route.path === '
             <UButton
               to="/register"
               label="Create account"
-              color="primary"
               variant="solid"
               size="sm"
               trailing-icon="i-lucide-arrow-right"
@@ -70,7 +73,6 @@ const isRegister = computed(() => route.path === '/register' || route.path === '
             <UButton
               to="/register"
               label="Create account"
-              color="primary"
               variant="solid"
               size="sm"
             />

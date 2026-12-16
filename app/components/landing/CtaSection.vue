@@ -8,7 +8,7 @@
             <h2 class="mt-3 text-3xl font-semibold tracking-tight text-highlighted sm:text-4xl">Your next home project starts here.</h2>
             <p class="mt-4 max-w-md text-base leading-relaxed text-muted">Post a job in minutes and get quotes from trusted local pros.</p>
             <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-              <UButton to="/post-job" label="Post a job" color="primary" variant="solid" size="lg" icon="i-lucide-plus" class="justify-center" />
+              <UButton to="/post-job" label="Post a job" variant="solid" size="lg" icon="i-lucide-plus" class="justify-center" />
               <UButton to="/find-pros" label="Browse pros" color="neutral" variant="outline" size="lg" class="justify-center bg-default" />
             </div>
           </div>

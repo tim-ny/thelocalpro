@@ -30,7 +30,7 @@ async function launchJobPost() {
 
           <form class="mt-8 flex max-w-xl flex-col gap-2 rounded-xl border border-default bg-default p-1.5 shadow-sm sm:flex-row sm:items-center" @submit.prevent="launchJobPost">
             <UInput v-model="quickProject" name="quick-project" placeholder="What do you need help with?" icon="i-lucide-sparkles" variant="none" size="lg" class="w-full min-w-0 flex-1" />
-            <UButton type="submit" label="Get quotes" icon="i-lucide-arrow-right" trailing color="primary" variant="solid" size="lg" class="shrink-0 justify-center" />
+            <UButton type="submit" label="Get quotes" icon="i-lucide-arrow-right" trailing variant="solid" size="lg" class="shrink-0 justify-center" />
           </form>
 
           <div class="mt-4 flex flex-wrap gap-2">

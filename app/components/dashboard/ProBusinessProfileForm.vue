@@ -197,7 +197,7 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
 
         <div class="flex items-center justify-end gap-3">
           <UButton v-if="props.mode === 'onboarding'" to="/pro/jobs" label="Cancel" color="neutral" variant="ghost" />
-          <UButton type="submit" :label="props.mode === 'settings' ? 'Save changes' : 'Complete onboarding'" icon="i-lucide-check" :loading="submitting" color="primary" />
+          <UButton type="submit" :label="props.mode === 'settings' ? 'Save changes' : 'Complete onboarding'" icon="i-lucide-check" :loading="submitting" />
         </div>
       </UForm>
   </div>

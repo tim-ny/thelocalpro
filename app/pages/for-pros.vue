@@ -56,7 +56,6 @@ const highlights = proFeatures.slice(0, 6)
                 label="Join as a Pro"
                 icon="i-lucide-arrow-right"
                 trailing
-                color="primary"
                 variant="solid"
                 size="lg"
               />
