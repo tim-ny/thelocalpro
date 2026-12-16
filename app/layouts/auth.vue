@@ -50,26 +50,11 @@ const isRegister = computed(
           </template>
 
           <template v-else-if="isRegister">
-            <span class="hidden text-xs text-muted sm:inline">
-              Already have an account?
-            </span>
-            <UButton
-              to="/login"
-              label="Sign in"
-              color="neutral"
-              variant="outline"
-              size="sm"
-            />
+            <UButton to="/login" label="Sign in" variant="subtle" />
           </template>
 
           <template v-else>
-            <UButton
-              to="/login"
-              label="Sign in"
-              color="neutral"
-              variant="ghost"
-              size="sm"
-            />
+            <UButton to="/login" label="Sign in" variant="subtle" />
             <UButton
               to="/register"
               label="Create account"

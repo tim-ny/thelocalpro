@@ -50,17 +50,22 @@ export default defineEventHandler(async (event) => {
     eligibleJobs = matched
   }
 
-  const proQuotes = await db.select({ jobId: quotes.jobId, status: quotes.status }).from(quotes).where(eq(quotes.proId, userId))
+  const proQuotes = await db.select({ jobId: quotes.jobId, status: quotes.status, amount: quotes.amount, createdAt: quotes.createdAt }).from(quotes).where(eq(quotes.proId, userId))
   const quotedJobIds = proQuotes.filter(q => q.status === 'pending' || q.status === 'accepted').map(q => q.jobId)
-  const allJobIds = [...new Set(quotedJobIds)]
+  const handledJobIds = [...new Set(proQuotes.map(q => q.jobId))]
 
   let quotedJobs: any[] = []
   let inProgressJobs: any[] = []
-  if (allJobIds.length) {
-    const rows = await db.select().from(jobs).where(inArray(jobs.id, allJobIds))
+  let handledJobs: any[] = []
+  if (handledJobIds.length) {
+    const rows = await db.select().from(jobs).where(inArray(jobs.id, handledJobIds)).orderBy(desc(jobs.updatedAt))
     const byId = new Map(rows.map(r => [r.id, r]))
     quotedJobs = quotedJobIds.map(id => byId.get(id)).filter((j): any => !!j && j.status !== 'in_progress' && j.status !== 'completed' && j.status !== 'cancelled')
     inProgressJobs = rows.filter(j => j.status === 'in_progress')
+    handledJobs = rows.map(j => {
+      const myQuote = proQuotes.find(q => q.jobId === j.id)
+      return { ...j, myQuoteAmount: myQuote?.amount ?? null, myQuoteStatus: myQuote?.status ?? null }
+    })
   }
 
   const recentMessages = await db.select().from(messages).where(eq(messages.recipientId, userId)).orderBy(desc(messages.createdAt)).limit(10)
@@ -74,6 +79,7 @@ export default defineEventHandler(async (event) => {
     eligibleJobs,
     quotedJobs,
     inProgressJobs,
+    handledJobs,
     recentMessages,
     stats: { eligible: eligibleJobs.length, quoted: quotedJobs.length, inProgress: inProgressJobs.length, unreadMessages: Number(unreadRows[0]?.count ?? 0) },
     permissions: { isOwner: ctx.isOwner, canManageBusiness: ctx.canManageBusiness, canManageJobs: ctx.canManageJobs, canMessage: ctx.canMessage, canViewFinancials: ctx.canViewFinancials },
