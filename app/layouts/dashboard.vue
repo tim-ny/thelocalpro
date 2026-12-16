@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const route = useRoute()
 const { user } = useUserSession()
-const isPro = computed(() => user.value?.role === 'pro')
+const isPro = computed(() => user.value?.role === 'business')
 const settingsTo = computed(() => isPro.value ? '/pro/settings/owner/profile' : '/settings')
 const settingsActive = computed(() => route.path.startsWith('/settings') || route.path.startsWith('/pro/settings'))
 </script>

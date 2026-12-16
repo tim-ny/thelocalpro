@@ -1,15 +1,17 @@
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
+import { z } from 'zod'
 import { useDb } from '../../db'
-import { locations, spProfiles, workCategories, workServices } from '../../db/schema'
+import { locations, businesses, workCategories, workServices } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
 import { proOnboardingSchema } from '../../../shared/schemas/pro'
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
-  if (session.user.role !== 'pro') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
+  if (session.user.role !== 'business') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
   const userId = asUserId(session.user.id)
 
-  const parsed = proOnboardingSchema.safeParse(await readBody(event))
+  const body = await readBody(event)
+  const parsed = proOnboardingSchema.extend({ businessId: z.coerce.number().int().positive().optional() }).safeParse(body)
   if (!parsed.success) {
     throw createError({ statusCode: 422, statusMessage: parsed.error.issues[0]?.message || 'Please check your details.' })
   }
@@ -47,12 +49,25 @@ export default defineEventHandler(async (event) => {
     plan: 'free' as const,
   }
 
-  const [existing] = await db.select({ id: spProfiles.id }).from(spProfiles).where(eq(spProfiles.userId, userId)).limit(1)
-  if (existing) {
-    await db.update(spProfiles).set(values).where(eq(spProfiles.userId, userId))
+  let businessId = input.businessId
+  if (businessId) {
+    const [owned] = await db.select({ id: businesses.id }).from(businesses).where(and(eq(businesses.id, businessId), eq(businesses.userId, userId))).limit(1)
+    if (!owned) throw createError({ statusCode: 404, statusMessage: 'Business not found.' })
+    await db.update(businesses).set(values).where(eq(businesses.id, owned.id))
   } else {
-    await db.insert(spProfiles).values(values)
+    const existing = await db.select({ id: businesses.id }).from(businesses).where(eq(businesses.userId, userId)).orderBy(businesses.id)
+    if (existing.length === 0) {
+      const [created] = await db.insert(businesses).values(values).returning({ id: businesses.id })
+      businessId = created?.id
+    } else {
+      // default: update first/active business for backward compat
+      const activeId = (session as any).activeBusinessId
+      const target = existing.find(b => b.id === activeId) || existing[0]
+      await db.update(businesses).set(values).where(eq(businesses.id, target!.id))
+      businessId = target!.id
+    }
   }
 
-  return { ok: true }
+  await replaceUserSession(event, { ...session, activeBusinessId: businessId } as any)
+  return { ok: true, businessId }
 })

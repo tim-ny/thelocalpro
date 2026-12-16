@@ -1,7 +1,7 @@
 export default defineNuxtRouteMiddleware(async (to) => {
   const { loggedIn, user } = useUserSession()
   if (!loggedIn.value) return navigateTo({ path: '/login', query: { redirectTo: to.fullPath } })
-  if (user.value?.role !== 'pro') return navigateTo('/active-jobs')
+  if (user.value?.role !== 'business') return navigateTo('/active-jobs')
 
   // Allow onboarding page itself
   if (to.path.startsWith('/pro/onboarding')) return

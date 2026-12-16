@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 
-const props = withDefaults(defineProps<{ mode?: 'onboarding' | 'settings' }>(), { mode: 'onboarding' })
+const props = withDefaults(defineProps<{ mode?: 'onboarding' | 'settings'; createNew?: boolean }>(), { mode: 'onboarding', createNew: false })
 
 type LocationOption = { id: number; name: string; town?: string | null; region?: string | null; postcode?: string | null; latitude?: string; longitude?: string }
 type ServiceOption = { id: number; name: string }
@@ -45,10 +45,10 @@ const locating = ref(false)
 
 watch(data, (value) => {
   if (!value) return
-  if (!state.ownerName) state.ownerName = value.profile?.ownerName || value.user?.name || ''
-  if (!state.ownerEmail) state.ownerEmail = value.profile?.ownerEmail || value.user?.email || ''
-  if (!state.ownerPhone) state.ownerPhone = value.profile?.ownerPhone || value.user?.phone || ''
-  const p = value.profile as any
+  if (!state.ownerName) state.ownerName = value.user?.name || ''
+  if (!state.ownerEmail) state.ownerEmail = value.user?.email || ''
+  if (!state.ownerPhone) state.ownerPhone = value.user?.phone || ''
+  const p = (!props.createNew ? (value.profile as any) : null)
   if (p) {
     state.businessName = state.businessName || p.businessName || ''
     state.categoryId = state.categoryId ?? p.categoryId ?? undefined
@@ -96,10 +96,11 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
   submitting.value = true
   notice.value = null
   try {
-    await $fetch('/api/pro/onboarding', { method: 'POST', body: { ...state } })
+    const activeId = !props.createNew ? (data.value as any)?.activeBusinessId : undefined
+    await $fetch('/api/pro/onboarding', { method: 'POST', body: { ...state, ...(activeId ? { businessId: activeId } : {}) } })
     await refreshNuxtData('pro-onboarding-check')
     await refreshNuxtData('pro-profile-settings')
-    if (props.mode === 'settings') {
+    if (props.mode === 'settings' && !props.createNew) {
       notice.value = { color: 'success', title: 'Business profile updated', description: 'Your changes have been saved.' }
       await refreshNuxtData('pro-dashboard')
     } else {
@@ -117,9 +118,9 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
 <template>
   <div>
       <div v-if="props.mode === 'onboarding'" class="mb-8">
-        <p class="text-sm font-medium text-primary">Service provider onboarding</p>
-        <h1 class="mt-2 text-3xl font-semibold tracking-tight text-highlighted sm:text-4xl">Set up your business profile</h1>
-        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">Just the essentials to get started. You can add more details later in settings.</p>
+        <p class="text-sm font-medium text-primary">{{ props.createNew ? 'New business' : 'Service provider onboarding' }}</p>
+        <h1 class="mt-2 text-3xl font-semibold tracking-tight text-highlighted sm:text-4xl">{{ props.createNew ? 'Add another business' : 'Set up your business profile' }}</h1>
+        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">{{ props.createNew ? 'Create a new business profile under your account.' : 'Just the essentials to get started. You can add more details later in settings.' }}</p>
       </div>
 
       <UCard v-if="pending"><USkeleton class="h-64 w-full" /></UCard>

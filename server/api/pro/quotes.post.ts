@@ -11,7 +11,7 @@ const schema = z.object({
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
-  if (session.user.role !== 'pro') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
+  if (session.user.role !== 'business') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
   const userId = asUserId(session.user.id)
   const parsed = schema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid quote details.' })

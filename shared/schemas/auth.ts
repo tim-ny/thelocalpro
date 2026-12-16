@@ -28,7 +28,7 @@ export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().max(320).pipe(z.email()),
   password: z.string().min(1).max(128),
   remember: z.boolean().default(false),
-  accountType: z.enum(['customer', 'pro']).default('customer'),
+  accountType: z.enum(['customer', 'business']).default('customer'),
 })
 
 export type CustomerRegistrationInput = z.infer<typeof customerRegistrationSchema>

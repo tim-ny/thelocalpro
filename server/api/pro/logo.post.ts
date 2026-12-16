@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
-import { eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { useDb } from '../../db'
-import { spProfiles } from '../../db/schema'
+import { businesses } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
 import { enforceRateLimit } from '../../utils/rate-limit'
 
@@ -21,7 +21,7 @@ function safeExt(name: string, mimeType: string): string {
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
-  if (session.user.role !== 'pro') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
+  if (session.user.role !== 'business') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
   const userId = asUserId(session.user.id)
   await enforceRateLimit(event, 'pro-logo-upload', String(userId), 20, 60 * 60)
 
@@ -39,6 +39,10 @@ export default defineEventHandler(async (event) => {
   const url = `/uploads/logos/${filename}`
 
   const db = useDb()
-  await db.update(spProfiles).set({ logo: url }).where(eq(spProfiles.userId, userId))
+  const rows = await db.select({ id: businesses.id }).from(businesses).where(eq(businesses.userId, userId)).orderBy(desc(businesses.createdAt))
+  const activeId = (session as any).activeBusinessId
+  const target = rows.find(b => b.id === activeId) || rows[0]
+  if (!target) throw createError({ statusCode: 404, statusMessage: 'Business not found.' })
+  await db.update(businesses).set({ logo: url }).where(and(eq(businesses.id, target.id), eq(businesses.userId, userId)))
   return { logo: url }
 })

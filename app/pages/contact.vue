@@ -12,7 +12,7 @@ const notice = ref<{ title: string; description: string; color: 'success' | 'err
 
 const topicOptions = [
   { label: 'Customer support', value: 'support' },
-  { label: 'Service provider', value: 'pro' },
+  { label: 'Service provider', value: 'business' },
   { label: 'Dispute and safety', value: 'dispute' },
   { label: 'Payments', value: 'payments' },
   { label: 'Accessibility', value: 'accessibility' },

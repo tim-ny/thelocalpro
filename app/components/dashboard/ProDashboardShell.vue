@@ -1,7 +1,9 @@
 <script setup lang="ts">
 type ProTab = 'jobs' | 'quoted' | 'in-progress' | 'messages' | 'settings'
 type ProDashboardResponse = {
-  business: { name: string; logo: string | null; location: string | null; category: string | null }
+  business: { id: number | null; name: string; logo: string | null; location: string | null; category: string | null }
+  businesses?: { id: number; name: string; logo: string | null; location: string | null }[]
+  activeBusinessId?: number | null
   owner: { name: string | null; email: string }
   eligibleJobs: any[]
   quotedJobs: any[]
@@ -32,6 +34,22 @@ const quotedJobs = computed(() => data.value?.quotedJobs ?? [])
 const inProgressJobs = computed(() => data.value?.inProgressJobs ?? [])
 const recentMessages = computed(() => data.value?.recentMessages ?? [])
 const stats = computed(() => data.value?.stats ?? { eligible: 0, quoted: 0, inProgress: 0, unreadMessages: 0 })
+const businesses = computed(() => data.value?.businesses ?? [])
+const activeBusinessId = computed(() => data.value?.activeBusinessId ?? null)
+const switching = ref(false)
+
+async function switchBusiness(id: number) {
+  if (!id || id === activeBusinessId.value) return
+  switching.value = true
+  try {
+    await $fetch('/api/pro/businesses/switch', { method: 'POST', body: { businessId: id } })
+    await refreshNuxtData('pro-dashboard')
+    await refreshNuxtData('pro-profile-settings')
+    await refreshNuxtData('pro-onboarding-check')
+  } finally {
+    switching.value = false
+  }
+}
 
 async function goTab(value: string | number) {
   const destination = tabs.find(tab => tab.value === value)?.to
@@ -44,9 +62,25 @@ async function goTab(value: string | number) {
     <UCard class="mb-3 hidden overflow-hidden shadow-sm md:block" variant="outline" :ui="{ body: 'p-3 sm:p-4' }">
       <div class="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div class="min-w-0">
-          <p class="text-[11px] text-muted">Service provider workspace</p>
-          <h1 class="mt-0.5 truncate text-lg font-semibold tracking-tight text-highlighted sm:text-xl">{{ displayName }}</h1>
+          <p class="text-[11px] text-muted">Business workspace</p>
+          <div class="mt-0.5 flex flex-wrap items-center gap-2">
+            <h1 class="truncate text-lg font-semibold tracking-tight text-highlighted sm:text-xl">{{ displayName }}</h1>
+            <USelectMenu
+              v-if="businesses.length > 1"
+              :model-value="activeBusinessId ?? undefined"
+              :items="businesses.map(b => ({ label: b.name, value: b.id }))"
+              value-key="value"
+              label-key="label"
+              class="w-56"
+              size="sm"
+              :loading="switching"
+              @update:model-value="(v:any) => switchBusiness(Number(v))"
+            />
+          </div>
           <p class="mt-0.5 truncate text-xs text-muted">{{ business?.category || 'Business' }}<span v-if="business?.location"> · {{ business.location }}</span></p>
+          <div v-if="businesses.length > 1" class="mt-2">
+            <UButton to="/pro/onboarding?new=1" label="Add business" icon="i-lucide-plus" size="xs" color="neutral" variant="outline" />
+          </div>
         </div>
         <div class="relative flex size-16 shrink-0 items-center justify-end overflow-hidden rounded-md sm:size-18">
           <svg aria-hidden="true" class="pointer-events-none absolute inset-0 size-full text-primary opacity-15" preserveAspectRatio="none">

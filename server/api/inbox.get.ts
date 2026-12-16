@@ -24,7 +24,7 @@ export default defineEventHandler(async (event): Promise<{ conversations: InboxC
     .from(quotes)
     .innerJoin(jobs, eq(quotes.jobId, jobs.id))
     .innerJoin(users, eq(quotes.proId, users.id))
-    .where(and(eq(jobs.userId, userId), eq(users.role, 'pro')))
+    .where(and(eq(jobs.userId, userId), eq(users.role, 'business')))
     .orderBy(desc(quotes.createdAt))
     .limit(100)
 

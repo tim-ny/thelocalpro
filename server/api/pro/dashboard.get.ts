@@ -1,31 +1,25 @@
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { useDb } from '../../db'
-import { jobs, locations, messages, quotes, spProfiles, users, workCategories } from '../../db/schema'
+import { jobs, jobMatches, locations, messages, quotes, businesses, users, workCategories } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
 
 function safeJsonNumberArray(value: string | null | undefined): number[] {
   try { const parsed = JSON.parse(value || '[]'); return Array.isArray(parsed) ? parsed.filter((v) => Number.isInteger(v)) : [] } catch { return [] }
 }
 
-function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const toRad = (v: number) => v * Math.PI / 180
-  const R = 6371
-  const dLat = toRad(lat2 - lat1)
-  const dLon = toRad(lon2 - lon1)
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
-  return 2 * R * Math.asin(Math.sqrt(a))
-}
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
-  if (session.user.role !== 'pro') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
+  if (session.user.role !== 'business') throw createError({ statusCode: 403, statusMessage: 'Business account required.' })
   const userId = asUserId(session.user.id)
   const db = useDb()
 
   const [user] = await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.id, userId)).limit(1)
   if (!user) throw createError({ statusCode: 404, statusMessage: 'Account not found' })
 
-  const [profile] = await db.select().from(spProfiles).where(eq(spProfiles.userId, userId)).limit(1)
+  const rows = await db.select().from(businesses).where(eq(businesses.userId, userId)).orderBy(desc(businesses.createdAt))
+  const activeId = (session as any).activeBusinessId
+  const profile = rows.find(b => b.id === activeId) || rows[0] || null
 
   let category: { id: number; name: string; slug: string } | null = null
   let businessCoords: { lat: number; lng: number } | null = null
@@ -39,30 +33,20 @@ export default defineEventHandler(async (event) => {
   const radiusKm = profile?.serviceRadiusKm ?? 5
 
   let eligibleJobs: any[] = []
-  if (category) {
-    const candidates = await db
+  if (profile) {
+    // Use stored matches (created when job is posted) for this business.
+    const matched = await db
       .select({
         id: jobs.id, title: jobs.title, category: jobs.category, description: jobs.description, location: jobs.location,
         budgetMin: jobs.budgetMin, budgetMax: jobs.budgetMax, preferredTiming: jobs.preferredTiming, status: jobs.status, createdAt: jobs.createdAt, updatedAt: jobs.updatedAt,
+        distanceKm: jobMatches.distanceKm, score: jobMatches.score,
       })
-      .from(jobs)
-      .where(and(eq(jobs.status, 'active'), eq(jobs.category, category.slug), ne(jobs.userId, userId)))
-      .orderBy(desc(jobs.createdAt))
-      .limit(100)
-
-    if (businessCoords) {
-      // Radius-first check: resolve job location coords by name.
-      const names = [...new Set(candidates.map(c => c.location).filter(Boolean) as string[])]
-      const locRows = names.length ? await db.select({ name: locations.name, latitude: locations.latitude, longitude: locations.longitude }).from(locations).where(inArray(locations.name, names)) : []
-      const coordMap = new Map(locRows.map(l => [l.name, { lat: Number(l.latitude), lng: Number(l.longitude) }]))
-      eligibleJobs = candidates.filter((job) => {
-        const coords = job.location ? coordMap.get(job.location) : undefined
-        if (!coords) return job.location === profile?.location
-        return haversineKm(businessCoords!.lat, businessCoords!.lng, coords.lat, coords.lng) <= radiusKm
-      }).slice(0, 50)
-    } else {
-      eligibleJobs = candidates.filter(job => job.location === profile?.location).slice(0, 50)
-    }
+      .from(jobMatches)
+      .innerJoin(jobs, eq(jobMatches.jobId, jobs.id))
+      .where(and(eq(jobMatches.businessId, profile.id), eq(jobs.status, 'active'), ne(jobs.userId, userId)))
+      .orderBy(desc(jobMatches.score), desc(jobs.createdAt))
+      .limit(50)
+    eligibleJobs = matched
   }
 
   const proQuotes = await db.select({ jobId: quotes.jobId, status: quotes.status }).from(quotes).where(eq(quotes.proId, userId))
@@ -82,7 +66,9 @@ export default defineEventHandler(async (event) => {
   const unreadRows = await db.select({ count: sql<number>`count(*)::int` }).from(messages).where(and(eq(messages.recipientId, userId), sql`${messages.readAt} is null`))
 
   return {
-    business: { name: profile?.businessName || 'Your business', logo: profile?.logo || null, location: profile?.location || null, category: category?.name || null, serviceRadiusKm: radiusKm },
+    business: { id: profile?.id ?? null, name: profile?.businessName || 'Your business', logo: profile?.logo || null, location: profile?.location || null, category: category?.name || null, serviceRadiusKm: radiusKm },
+    businesses: rows.map(b => ({ id: b.id, name: b.businessName, logo: b.logo, location: b.location })),
+    activeBusinessId: profile?.id ?? null,
     owner: { name: user.name, email: user.email },
     eligibleJobs,
     quotedJobs,

@@ -18,11 +18,12 @@ import {
  * Laravel-style naming: incrementing IDs, snake_case columns, and concise table names.
  */
 
-export const userRoleEnum = pgEnum('user_role', ['customer', 'pro', 'admin'])
+export const userRoleEnum = pgEnum('user_role', ['customer', 'business'])
 export const jobStatusEnum = pgEnum('job_status', ['active', 'quoted', 'in_progress', 'completed', 'cancelled'])
 export const quoteStatusEnum = pgEnum('quote_status', ['pending', 'accepted', 'declined', 'withdrawn'])
 export const verificationChannelEnum = pgEnum('verification_channel', ['email', 'phone'])
 export const spPlanEnum = pgEnum('sp_plan', ['free', 'promoted'])
+export const businessMemberRoleEnum = pgEnum('business_member_role', ['owner', 'assistant'])
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 const updatedAt = () =>
@@ -136,8 +137,8 @@ export const workServices = pgTable(
   ],
 )
 
-export const spProfiles = pgTable(
-  'sp_profiles',
+export const businesses = pgTable(
+  'businesses',
   {
     id: serial('id').primaryKey(),
     userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }).unique(),
@@ -164,11 +165,11 @@ export const spProfiles = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
-    uniqueIndex('sp_profiles_user_id_unique').on(table.userId),
-    index('sp_profiles_category_id_index').on(table.categoryId),
-    index('sp_profiles_location_id_index').on(table.locationId),
-    index('sp_profiles_plan_index').on(table.plan),
-    index('sp_profiles_created_at_index').on(table.createdAt),
+    index('businesses_user_id_index').on(table.userId),
+    index('businesses_category_id_index').on(table.categoryId),
+    index('businesses_location_id_index').on(table.locationId),
+    index('businesses_plan_index').on(table.plan),
+    index('businesses_created_at_index').on(table.createdAt),
   ],
 )
 
@@ -274,17 +275,57 @@ export const usersRelations = relations(users, ({ many, one }) => ({
   sentMessages: many(messages, { relationName: 'sender' }),
   receivedMessages: many(messages, { relationName: 'recipient' }),
   verificationCodes: many(verificationCodes),
-  spProfile: one(spProfiles),
+  business: one(businesses),
 }))
 
 export const verificationCodesRelations = relations(verificationCodes, ({ one }) => ({
   user: one(users, { fields: [verificationCodes.userId], references: [users.id] }),
 }))
 
-export const spProfilesRelations = relations(spProfiles, ({ one }) => ({
-  user: one(users, { fields: [spProfiles.userId], references: [users.id] }),
-  category: one(workCategories, { fields: [spProfiles.categoryId], references: [workCategories.id] }),
-  locationRef: one(locations, { fields: [spProfiles.locationId], references: [locations.id] }),
+export const businessMembers = pgTable(
+  'business_members',
+  {
+    id: serial('id').primaryKey(),
+    businessId: integer('business_id').notNull().references(() => businesses.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    memberRole: businessMemberRoleEnum('member_role').notNull().default('assistant'),
+    canManageBusiness: boolean('can_manage_business').notNull().default(false),
+    canManageJobs: boolean('can_manage_jobs').notNull().default(true),
+    canMessage: boolean('can_message').notNull().default(true),
+    canViewFinancials: boolean('can_view_financials').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex('business_members_user_id_unique').on(table.userId), // assistant belongs to one business
+    uniqueIndex('business_members_business_id_user_id_unique').on(table.businessId, table.userId),
+    index('business_members_business_id_index').on(table.businessId),
+    index('business_members_role_index').on(table.memberRole),
+  ],
+)
+
+export const jobMatches = pgTable(
+  'job_matches',
+  {
+    id: serial('id').primaryKey(),
+    jobId: integer('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+    businessId: integer('business_id').notNull().references(() => businesses.id, { onDelete: 'cascade' }),
+    distanceKm: integer('distance_km'),
+    score: integer('score').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('job_matches_job_id_business_id_unique').on(table.jobId, table.businessId),
+    index('job_matches_job_id_index').on(table.jobId),
+    index('job_matches_business_id_index').on(table.businessId),
+    index('job_matches_created_at_index').on(table.createdAt),
+  ],
+)
+
+export const businessesRelations = relations(businesses, ({ one }) => ({
+  user: one(users, { fields: [businesses.userId], references: [users.id] }),
+  category: one(workCategories, { fields: [businesses.categoryId], references: [workCategories.id] }),
+  locationRef: one(locations, { fields: [businesses.locationId], references: [locations.id] }),
 }))
 
 export const workCategoriesRelations = relations(workCategories, ({ many }) => ({
@@ -323,3 +364,9 @@ export type Job = typeof jobs.$inferSelect
 export type Quote = typeof quotes.$inferSelect
 export type Message = typeof messages.$inferSelect
 export type VerificationCode = typeof verificationCodes.$inferSelect
+
+export type JobMatch = typeof jobMatches.$inferSelect
+export type NewJobMatch = typeof jobMatches.$inferInsert
+
+export type BusinessMember = typeof businessMembers.$inferSelect
+export type NewBusinessMember = typeof businessMembers.$inferInsert

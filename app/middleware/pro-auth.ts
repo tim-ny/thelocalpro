@@ -3,7 +3,7 @@ export default defineNuxtRouteMiddleware((to) => {
   if (!loggedIn.value) {
     return navigateTo({ path: '/login', query: { redirectTo: to.fullPath } })
   }
-  if (user.value?.role !== 'pro') {
+  if (user.value?.role !== 'business') {
     return navigateTo('/active-jobs')
   }
 })

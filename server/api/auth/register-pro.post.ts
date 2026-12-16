@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
     const rows = await db.insert(users).values({
       email,
       name: input.ownerName.trim(),
-      role: 'pro',
+      role: 'business',
       password,
       phone: input.phone.trim(),
       termsAcceptedAt: new Date(),

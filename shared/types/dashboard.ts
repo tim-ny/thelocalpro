@@ -42,7 +42,7 @@ export interface DashboardProfile {
   phone: string | null
   location: string | null
   avatar: string | null
-  role: 'customer' | 'pro' | 'admin'
+  role: 'customer' | 'business'
   emailVerified: boolean
   phoneVerified: boolean
   marketingOptIn: boolean

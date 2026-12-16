@@ -4,6 +4,7 @@ import { jobAttachments, jobs, users } from '../db/schema'
 import { createJobSchema } from '../../shared/schemas/job'
 import { enforceRateLimit } from '../utils/rate-limit'
 import { asUserId } from '../utils/verification'
+import { matchJobRecordToBusinesses } from '../utils/job-matching'
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
@@ -74,6 +75,19 @@ export default defineEventHandler(async (event) => {
   }
 
   if (!inserted) throw createError({ statusCode: 500, statusMessage: 'We couldn’t post your job. Please try again.' })
+
+  // Match eligible businesses (location + radius + service/category).
+  try {
+    await matchJobRecordToBusinesses({
+      id: inserted.id,
+      userId: inserted.userId,
+      category: inserted.category || '',
+      location: inserted.location,
+      status: inserted.status,
+    })
+  } catch (error) {
+    console.error('[jobs] job matching failed', error)
+  }
 
   return {
     job: {

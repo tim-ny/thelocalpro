@@ -3,7 +3,7 @@ declare module '#auth-utils' {
     id: string
     email: string
     name?: string | null
-    role: 'customer' | 'pro' | 'admin'
+    role: 'customer' | 'business'
     avatar?: string | null
   }
 
