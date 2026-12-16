@@ -42,6 +42,7 @@ import { pricingNote, pricingPlans } from '../../data/landing'
               :color="plan.popular ? 'primary' : 'neutral'"
               :variant="plan.popular ? 'solid' : 'outline'"
               block
+              :ui="{ trailingIcon: 'ms-0' }"
               class="mt-6"
             />
 

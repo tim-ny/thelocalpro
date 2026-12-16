@@ -15,6 +15,7 @@ const providers = [
       :key="provider.name"
       type="button"
       block
+      :ui="{ trailingIcon: 'ms-0' }"
       color="neutral"
       variant="outline"
       size="lg"
