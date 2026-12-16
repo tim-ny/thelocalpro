@@ -200,7 +200,8 @@ const businessItems = [
 const navItems = computed(() => (area.value === 'business' ? businessItems : ownerItems))
 function to(areaValue: SettingsArea, sectionValue: string) { return `/pro/settings/${areaValue}/${sectionValue}` }
 
-async function logout() { await clear(); await navigateTo('/login') }
+const logoutOpen = ref(false)
+async function confirmLogout() { logoutOpen.value = false; await clear(); await navigateTo('/login') }
 
 const logoInput = ref<HTMLInputElement | null>(null)
 const logoSaving = ref(false)
@@ -388,7 +389,7 @@ async function onLogoChange(e: Event) {
               <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
                 <div class="flex items-center justify-between gap-4">
                   <div><p class="font-medium text-highlighted">Session</p><p class="mt-1 text-sm text-muted">Log out of this device.</p></div>
-                  <UButton label="Log out" icon="i-lucide-log-out" color="error" variant="soft" @click="logout" />
+                  <UButton label="Log out" icon="i-lucide-log-out" color="error" variant="soft" @click="logoutOpen = true" />
                 </div>
               </div>
             </div>
@@ -478,4 +479,5 @@ async function onLogoChange(e: Event) {
       </div>
     </div>
   </UCard>
+  <DashboardConfirmModal v-model:open="logoutOpen" title="Log out?" description="You will need to sign in again to access this account." confirm-label="Log out" color="error" @confirm="confirmLogout" />
 </template>

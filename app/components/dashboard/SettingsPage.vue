@@ -79,7 +79,9 @@ function menuItems(items: { label: string; value: string; icon: string }[]) {
     active: section.value === item.value,
   }))
 }
-async function logout() {
+const logoutOpen = ref(false)
+async function confirmLogout() {
+  logoutOpen.value = false
   await clear()
   await navigateTo('/login')
 }
@@ -725,8 +727,7 @@ watch(
               <UButton
                 label="Update password"
                 icon="i-lucide-shield-check"
-                color="neutral"
-                variant="outline"
+                variant="soft"
                 :loading="savingPassword"
                 @click="changePassword"
               />
@@ -744,7 +745,7 @@ watch(
               icon="i-lucide-log-out"
               variant="solid"
               color="error"
-              @click="logout"
+              @click="logoutOpen = true"
             />
           </div>
         </div>
@@ -836,6 +837,7 @@ watch(
               to="/contact"
               label="Contact form"
               size="sm"
+              variant="soft"
               class="mt-3"
             />
           </div>
@@ -849,8 +851,7 @@ watch(
               to="/support"
               label="Report + get help"
               size="sm"
-              variant="outline"
-              color="neutral"
+              variant="soft"
               class="mt-3"
             />
           </div>
@@ -868,8 +869,7 @@ watch(
                 to="/accessibility"
                 label="Accessibility statement"
                 size="sm"
-                variant="outline"
-                color="neutral"
+                variant="soft"
               /><UButton
                 :to="`mailto:support@thelocalpro.com?subject=Accessibility%20feedback`"
                 label="Send feedback"
@@ -882,4 +882,5 @@ watch(
       </div>
     </div>
   </UCard>
+  <DashboardConfirmModal v-model:open="logoutOpen" title="Log out?" description="You will need to sign in again to access your account." confirm-label="Log out" color="error" @confirm="confirmLogout" />
 </template>
