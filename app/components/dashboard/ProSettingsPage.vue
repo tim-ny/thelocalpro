@@ -385,6 +385,12 @@ async function onLogoChange(e: Event) {
                 <UAlert v-if="passwordNotice" class="mt-4" :color="passwordNotice.color" variant="subtle" :title="passwordNotice.title" :description="passwordNotice.description" />
                 <div class="mt-4 flex justify-end"><UButton label="Update password" icon="i-lucide-shield-check" color="neutral" variant="outline" :loading="savingPassword" @click="changePassword" /></div>
               </div>
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <div class="flex items-center justify-between gap-4">
+                  <div><p class="font-medium text-highlighted">Session</p><p class="mt-1 text-sm text-muted">Log out of this device.</p></div>
+                  <UButton label="Log out" icon="i-lucide-log-out" color="error" variant="soft" @click="logout" />
+                </div>
+              </div>
             </div>
 
             <div v-else class="space-y-6">
@@ -392,12 +398,6 @@ async function onLogoChange(e: Event) {
                 <div class="flex items-center gap-2"><UIcon name="i-lucide-life-buoy" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Owner support</h3></div>
                 <p class="mt-2 text-sm text-muted">Need help with your account?</p>
                 <div class="mt-4"><UButton to="/contact" label="Contact support" icon="i-lucide-message-circle" color="neutral" variant="outline" /></div>
-              </div>
-              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
-                <div class="flex items-center justify-between gap-4">
-                  <div><p class="font-medium text-highlighted">Session</p><p class="mt-1 text-sm text-muted">Log out of this device.</p></div>
-                  <UButton label="Log out" icon="i-lucide-log-out" color="error" variant="soft" @click="logout" />
-                </div>
               </div>
             </div>
           </template>
