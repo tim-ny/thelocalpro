@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { useDb } from '../../db'
-import { locations, businesses, workCategories, workServices } from '../../db/schema'
+import { locations, businesses, businessMembers, workCategories, workServices } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
 import { proOnboardingSchema } from '../../../shared/schemas/pro'
 
@@ -59,6 +59,9 @@ export default defineEventHandler(async (event) => {
     if (existing.length === 0) {
       const [created] = await db.insert(businesses).values(values).returning({ id: businesses.id })
       businessId = created?.id
+      if (businessId) {
+        await db.insert(businessMembers).values({ businessId, userId, memberRole: 'owner', canManageBusiness: true, canManageJobs: true, canMessage: true, canViewFinancials: true }).onConflictDoNothing()
+      }
     } else {
       // default: update first/active business for backward compat
       const activeId = (session as any).activeBusinessId

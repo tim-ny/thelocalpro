@@ -40,7 +40,6 @@ export default defineEventHandler(async (event) => {
         password,
         phone: input.phone.trim(),
         location: input.location?.trim() || null,
-        termsAcceptedAt: new Date(),
         marketingOptIn: input.receiveUpdates,
       })
       .returning()

@@ -30,6 +30,24 @@ const verifyingCode = ref(false)
 const phoneNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
 const resendingEmail = ref(false)
 
+const savingPassword = ref(false)
+const passwordNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
+const passwordState = reactive({ currentPassword: '', newPassword: '', confirmPassword: '' })
+
+async function changePassword() {
+  savingPassword.value = true
+  passwordNotice.value = null
+  try {
+    await $fetch('/api/auth/change-password', { method: 'POST', body: { ...passwordState } })
+    passwordState.currentPassword = ''
+    passwordState.newPassword = ''
+    passwordState.confirmPassword = ''
+    passwordNotice.value = { color: 'success', title: 'Password updated', description: 'Your password has been changed.' }
+  } catch (e: any) {
+    passwordNotice.value = { color: 'error', title: 'Could not update password', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } finally { savingPassword.value = false }
+}
+
 const notifPrefs = reactive({
   newJobsEmail: true,
   newJobsSms: false,
@@ -299,16 +317,32 @@ async function onLogoChange(e: Event) {
               </div>
             </div>
 
-            <div v-else-if="section === 'security'" class="rounded-xl border border-default bg-default p-5 sm:p-6">
-              <div class="flex items-center gap-2"><UIcon name="i-lucide-shield-check" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Owner security</h3></div>
-              <p class="mt-2 text-sm text-muted">Manage your personal login and session.</p>
-              <div class="mt-4"><UButton label="Log out" icon="i-lucide-log-out" color="error" variant="soft" @click="logout" /></div>
+            <div v-else-if="section === 'security'" class="space-y-6">
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <div class="flex items-center gap-2"><UIcon name="i-lucide-key-round" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Change password</h3></div>
+                <p class="mt-2 text-sm text-muted">Use a strong password you don’t use elsewhere.</p>
+                <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <UFormField label="Current password" name="currentPassword" required class="sm:col-span-2"><UInput v-model="passwordState.currentPassword" type="password" icon="i-lucide-lock" class="w-full" /></UFormField>
+                  <UFormField label="New password" name="newPassword" required><UInput v-model="passwordState.newPassword" type="password" icon="i-lucide-lock-keyhole" class="w-full" /></UFormField>
+                  <UFormField label="Confirm new password" name="confirmPassword" required><UInput v-model="passwordState.confirmPassword" type="password" icon="i-lucide-lock-keyhole" class="w-full" /></UFormField>
+                </div>
+                <UAlert v-if="passwordNotice" class="mt-4" :color="passwordNotice.color" variant="subtle" :title="passwordNotice.title" :description="passwordNotice.description" />
+                <div class="mt-4 flex justify-end"><UButton label="Update password" icon="i-lucide-shield-check" color="neutral" variant="outline" :loading="savingPassword" @click="changePassword" /></div>
+              </div>
             </div>
 
-            <div v-else class="rounded-xl border border-default bg-default p-5 sm:p-6">
-              <div class="flex items-center gap-2"><UIcon name="i-lucide-life-buoy" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Owner support</h3></div>
-              <p class="mt-2 text-sm text-muted">Need help with your account?</p>
-              <div class="mt-4"><UButton to="/contact" label="Contact support" icon="i-lucide-message-circle" color="neutral" variant="outline" /></div>
+            <div v-else class="space-y-6">
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <div class="flex items-center gap-2"><UIcon name="i-lucide-life-buoy" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Owner support</h3></div>
+                <p class="mt-2 text-sm text-muted">Need help with your account?</p>
+                <div class="mt-4"><UButton to="/contact" label="Contact support" icon="i-lucide-message-circle" color="neutral" variant="outline" /></div>
+              </div>
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <div class="flex items-center justify-between gap-4">
+                  <div><p class="font-medium text-highlighted">Session</p><p class="mt-1 text-sm text-muted">Log out of this device.</p></div>
+                  <UButton label="Log out" icon="i-lucide-log-out" color="error" variant="soft" @click="logout" />
+                </div>
+              </div>
             </div>
           </template>
 

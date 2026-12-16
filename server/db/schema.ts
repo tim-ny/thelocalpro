@@ -36,8 +36,8 @@ export const users = pgTable(
   'users',
   {
     id: serial('id').primaryKey(),
-    email: varchar('email', { length: 320 }).notNull().unique(),
     name: varchar('name', { length: 255 }),
+    email: varchar('email', { length: 320 }).notNull().unique(),
     role: userRoleEnum('role').notNull().default('customer'),
     avatar: text('avatar'),
     password: text('password'),
@@ -45,7 +45,6 @@ export const users = pgTable(
     location: varchar('location', { length: 255 }),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     phoneVerifiedAt: timestamp('phone_verified_at', { withTimezone: true }),
-    termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
     marketingOptIn: boolean('marketing_opt_in').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

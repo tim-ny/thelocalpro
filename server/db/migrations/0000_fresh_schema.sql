@@ -60,8 +60,8 @@ CREATE TABLE "quotes" (
 --> statement-breakpoint
 CREATE TABLE "users" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"email" varchar(320) NOT NULL,
 	"name" varchar(255),
+	"email" varchar(320) NOT NULL,
 	"role" "user_role" DEFAULT 'customer' NOT NULL,
 	"avatar" text,
 	"password" text,
@@ -69,7 +69,6 @@ CREATE TABLE "users" (
 	"location" varchar(255),
 	"email_verified_at" timestamp with time zone,
 	"phone_verified_at" timestamp with time zone,
-	"terms_accepted_at" timestamp with time zone,
 	"marketing_opt_in" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,

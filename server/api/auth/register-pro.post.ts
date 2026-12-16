@@ -29,7 +29,6 @@ export default defineEventHandler(async (event) => {
       role: 'business',
       password,
       phone: input.phone.trim(),
-      termsAcceptedAt: new Date(),
     }).returning()
     inserted = rows[0]
   } catch (error) {

@@ -214,30 +214,6 @@ watch(notifPrefs, (v) => {
             </div>
           </div>
 
-          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
-            <div class="flex items-center gap-2">
-              <UIcon name="i-lucide-key-round" class="size-4 text-primary" aria-hidden="true" />
-              <h3 class="font-semibold text-highlighted">Password</h3>
-            </div>
-            <p class="mt-2 text-sm leading-relaxed text-muted">Use a strong password you don’t use elsewhere.</p>
-            <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <UFormField label="Current password" name="currentPassword" required class="sm:col-span-2">
-                <UInput v-model="passwordState.currentPassword" type="password" icon="i-lucide-lock" placeholder="Current password" class="w-full" />
-              </UFormField>
-              <UFormField label="New password" name="newPassword" required help="At least 8 characters.">
-                <UInput v-model="passwordState.newPassword" type="password" icon="i-lucide-lock-keyhole" placeholder="New password" class="w-full" />
-              </UFormField>
-              <UFormField label="Confirm new password" name="confirmPassword" required>
-                <UInput v-model="passwordState.confirmPassword" type="password" icon="i-lucide-lock-keyhole" placeholder="Confirm new password" class="w-full" />
-              </UFormField>
-            </div>
-            <div v-if="passwordNotice" class="mt-4">
-              <UAlert :color="passwordNotice.color" variant="subtle" :title="passwordNotice.title" :description="passwordNotice.description" />
-            </div>
-            <div class="mt-5 flex justify-end">
-              <UButton label="Update password" icon="i-lucide-shield-check" color="neutral" variant="outline" :loading="savingPassword" @click="changePassword" />
-            </div>
-          </div>
         </div>
 
         <div v-else-if="section === 'notifications'" class="space-y-5">
@@ -326,8 +302,17 @@ watch(notifPrefs, (v) => {
           />
           <div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Email verification</p><p class="text-sm text-muted">{{ profile?.emailVerified ? 'Contact email verified' : 'Verification pending' }}</p></div><UBadge :color="profile?.emailVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.emailVerified ? 'Verified' : 'Pending' }}</UBadge></div>
           <div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Phone verification</p><p class="text-sm text-muted">{{ profile?.phoneVerified ? 'Phone verified' : 'Verification pending' }}</p></div><UBadge :color="profile?.phoneVerified ? 'success' : 'warning'" variant="subtle">{{ profile?.phoneVerified ? 'Verified' : 'Pending' }}</UBadge></div>
-          <div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Session security</p><p class="text-sm text-muted">Secure sealed session cookies + authentication rate limiting.</p></div><UButton label="Log out" icon="i-lucide-log-out" variant="solid" color="error" @click="logout" /></div>
-          <div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Password</p><p class="text-sm text-muted">Manage your password from your profile settings.</p></div><UButton to="/settings/profile" label="Manage in profile" variant="outline" color="neutral" /></div>
+          <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+            <div class="flex items-center gap-2"><UIcon name="i-lucide-key-round" class="size-4 text-primary" aria-hidden="true" /><h3 class="font-semibold text-highlighted">Change password</h3></div>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Use a strong password you don’t use elsewhere.</p>
+            <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <UFormField label="Current password" name="currentPassword" required class="sm:col-span-2"><UInput v-model="passwordState.currentPassword" type="password" icon="i-lucide-lock" placeholder="Current password" class="w-full" /></UFormField>
+              <UFormField label="New password" name="newPassword" required help="At least 8 characters."><UInput v-model="passwordState.newPassword" type="password" icon="i-lucide-lock-keyhole" placeholder="New password" class="w-full" /></UFormField>
+              <UFormField label="Confirm new password" name="confirmPassword" required><UInput v-model="passwordState.confirmPassword" type="password" icon="i-lucide-lock-keyhole" placeholder="Confirm new password" class="w-full" /></UFormField>
+            </div>
+            <div v-if="passwordNotice" class="mt-4"><UAlert :color="passwordNotice.color" variant="subtle" :title="passwordNotice.title" :description="passwordNotice.description" /></div>
+            <div class="mt-5 flex justify-end"><UButton label="Update password" icon="i-lucide-shield-check" color="neutral" variant="outline" :loading="savingPassword" @click="changePassword" /></div>
+          </div>
         </div>
 
         <div v-else-if="section === 'appearance'"><div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Theme</p><p class="text-sm text-muted">Light + dark mode.</p></div><UColorModeButton /></div></div>
@@ -338,7 +323,7 @@ watch(notifPrefs, (v) => {
 
         <div v-else-if="section === 'support'" class="space-y-3"><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Contact support</p><p class="mt-1 text-sm text-muted">Questions, safety + disputes + account issues. Keep verification codes + passwords out of messages.</p><UButton to="/contact" label="Contact form" size="sm" class="mt-3" /></div><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Report a concern</p><p class="mt-1 text-sm text-muted">Report fraud, inappropriate content, suspicious accounts + incomplete work.</p><UButton to="/support" label="Report + get help" size="sm" variant="outline" color="neutral" class="mt-3" /></div></div>
 
-        <div v-else-if="section === 'accessibility'"><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Accessibility</p><p class="mt-1 text-sm text-muted">Keyboard navigation, responsive layouts, contrast + reduced-motion + feedback.</p><div class="mt-3 flex flex-wrap gap-2"><UButton to="/accessibility" label="Accessibility statement" size="sm" variant="outline" color="neutral" /><UButton :to="`mailto:support@thelocalpro.com?subject=Accessibility%20feedback`" label="Send feedback" size="sm" variant="ghost" /></div></div></div>
+        <div v-else-if="section === 'accessibility'" class="space-y-3"><div class="rounded-md border border-default p-4"><p class="font-medium text-highlighted">Accessibility</p><p class="mt-1 text-sm text-muted">Keyboard navigation, responsive layouts, contrast + reduced-motion + feedback.</p><div class="mt-3 flex flex-wrap gap-2"><UButton to="/accessibility" label="Accessibility statement" size="sm" variant="outline" color="neutral" /><UButton :to="`mailto:support@thelocalpro.com?subject=Accessibility%20feedback`" label="Send feedback" size="sm" variant="ghost" /></div></div><div class="flex items-center justify-between gap-4 rounded-md border border-default p-4"><div><p class="font-medium text-highlighted">Session</p><p class="text-sm text-muted">Log out of this device.</p></div><UButton label="Log out" icon="i-lucide-log-out" variant="solid" color="error" @click="logout" /></div></div>
       </div>
     </div>
   </UCard>
