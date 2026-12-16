@@ -24,8 +24,11 @@ const emailState = reactive({ email: '', password: '' })
 const savingEmail = ref(false)
 const emailNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
 
-const phoneCode = ref('')
+const phoneCode = ref<number[]>([])
+const emailCode = ref<number[]>([])
 const sendingCode = ref(false)
+const sendingEmailCode = ref(false)
+const verifyingEmailCode = ref(false)
 const verifyingCode = ref(false)
 const phoneNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
 const resendingEmail = ref(false)
@@ -123,13 +126,37 @@ async function verifyPhoneCode() {
   verifyingCode.value = true
   phoneNotice.value = null
   try {
-    await $fetch('/api/auth/phone/verify', { method: 'POST', body: { code: phoneCode.value } })
-    phoneCode.value = ''
+    await $fetch('/api/auth/phone/verify', { method: 'POST', body: { code: phoneCode.value.join('') } })
+    phoneCode.value = []
     await refresh(); await refreshSession()
     phoneNotice.value = { color: 'success', title: 'Phone verified', description: 'Your phone number is now verified.' }
   } catch (e: any) {
     phoneNotice.value = { color: 'error', title: 'Could not verify code', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
   } finally { verifyingCode.value = false }
+}
+
+async function sendEmailCode() {
+  sendingEmailCode.value = true
+  emailNotice.value = null
+  try {
+    await $fetch('/api/auth/email/send-code', { method: 'POST' })
+    emailNotice.value = { color: 'success', title: 'Verification code sent', description: 'Enter the 6-digit code sent to your email.' }
+  } catch (e: any) {
+    emailNotice.value = { color: 'error', title: 'Could not send code', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } finally { sendingEmailCode.value = false }
+}
+
+async function verifyEmailCode() {
+  verifyingEmailCode.value = true
+  emailNotice.value = null
+  try {
+    await $fetch('/api/auth/email/verify-code', { method: 'POST', body: { code: emailCode.value.join('') } })
+    emailCode.value = []
+    await refresh(); await refreshSession()
+    emailNotice.value = { color: 'success', title: 'Email verified', description: 'Your email is now verified.' }
+  } catch (e: any) {
+    emailNotice.value = { color: 'error', title: 'Could not verify email', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } finally { verifyingEmailCode.value = false }
 }
 
 const ownerItems = [
@@ -234,14 +261,21 @@ async function onLogoChange(e: Event) {
               <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
                 <div class="flex items-center gap-2"><UIcon name="i-lucide-badge-check" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Verification</h3></div>
                 <div class="mt-4 space-y-4">
-                  <div class="flex flex-col gap-3 rounded-lg border border-default p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p class="text-sm font-medium text-highlighted">Email</p>
-                      <p class="text-sm text-muted break-all">{{ owner?.email || '—' }}</p>
+                  <div class="rounded-lg border border-default p-4">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p class="text-sm font-medium text-highlighted">Email</p>
+                        <p class="text-sm text-muted break-all">{{ owner?.email || '—' }}</p>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <UBadge :color="owner?.emailVerified ? 'success' : 'warning'" variant="subtle" :label="owner?.emailVerified ? 'Verified' : 'Not verified'" />
+                        <UButton v-if="!owner?.emailVerified" label="Magic link" size="xs" color="neutral" variant="outline" :loading="resendingEmail" @click="resendEmailVerification" />
+                        <UButton v-if="!owner?.emailVerified" label="Send code" size="xs" color="neutral" variant="outline" :loading="sendingEmailCode" @click="sendEmailCode" />
+                      </div>
                     </div>
-                    <div class="flex items-center gap-2">
-                      <UBadge :color="owner?.emailVerified ? 'success' : 'warning'" variant="subtle" :label="owner?.emailVerified ? 'Verified' : 'Not verified'" />
-                      <UButton v-if="!owner?.emailVerified" label="Resend link" size="xs" color="neutral" variant="outline" :loading="resendingEmail" @click="resendEmailVerification" />
+                    <div v-if="!owner?.emailVerified" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <UPinInput v-model="emailCode" :length="6" otp type="number" />
+                      <UButton label="Verify code" icon="i-lucide-check" :loading="verifyingEmailCode" @click="verifyEmailCode" />
                     </div>
                   </div>
                   <div class="rounded-lg border border-default p-4">
@@ -252,10 +286,8 @@ async function onLogoChange(e: Event) {
                       </div>
                       <UBadge :color="owner?.phoneVerified ? 'success' : 'warning'" variant="subtle" :label="owner?.phoneVerified ? 'Verified' : 'Not verified'" />
                     </div>
-                    <div v-if="!owner?.phoneVerified" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-                      <UFormField label="Verification code" name="code" class="sm:max-w-xs sm:flex-1">
-                        <UInput v-model="phoneCode" placeholder="6-digit code" icon="i-lucide-key-round" class="w-full" />
-                      </UFormField>
+                    <div v-if="!owner?.phoneVerified" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <UPinInput v-model="phoneCode" :length="6" otp type="number" />
                       <div class="flex gap-2">
                         <UButton label="Send code" icon="i-lucide-send" color="neutral" variant="outline" :loading="sendingCode" @click="sendPhoneCode" />
                         <UButton label="Verify" icon="i-lucide-check" :loading="verifyingCode" @click="verifyPhoneCode" />

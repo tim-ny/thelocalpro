@@ -105,6 +105,33 @@ export async function createPhoneVerification(user: { id: number; phone?: string
   return { ...result, expiresAt }
 }
 
+export async function createEmailCodeVerification(user: { id: number; email: string; name?: string | null }) {
+  const db = useDb()
+  const email = normalizeEmail(user.email)
+  const code = randomInt(0, 1_000_000).toString().padStart(6, '0')
+  const codeHash = hashVerificationCode(email, code)
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000)
+  const firstName = user.name?.split(' ')[0] || 'there'
+
+  await db
+    .delete(verificationCodes)
+    .where(and(eq(verificationCodes.userId, user.id), eq(verificationCodes.channel, 'email'), isNull(verificationCodes.usedAt)))
+
+  await db.insert(verificationCodes).values({
+    userId: user.id,
+    channel: 'email',
+    target: email,
+    codeHash,
+    attempts: 0,
+    expiresAt,
+  })
+
+  const text = `Hi ${firstName},\n\nYour TheLocalPro email verification code is: ${code}\n\nThis code expires in 10 minutes.`
+  const html = `<p>Hi ${escapeHtml(firstName)},</p><p>Your TheLocalPro email verification code is:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${escapeHtml(code)}</p><p>This code expires in 10 minutes.</p>`
+  const result = await sendMail({ to: user.email, subject: 'Your TheLocalPro verification code', text, html })
+  return { ...result, expiresAt }
+}
+
 export async function findUserById(id: string | number) {
   const db = useDb()
   const userId = asUserId(id)

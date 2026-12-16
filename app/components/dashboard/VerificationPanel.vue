@@ -2,8 +2,11 @@
 defineProps<{ emailVerified: boolean; phoneVerified: boolean; phone?: string | null }>()
 const emit = defineEmits<{ refreshed: [] }>()
 
-const phoneCode = ref('')
+const phoneCode = ref<number[]>([])
+const emailCode = ref<number[]>([])
 const emailSending = ref(false)
+const emailCodeSending = ref(false)
+const emailVerifying = ref(false)
 const phoneSending = ref(false)
 const phoneVerifying = ref(false)
 const message = ref<{ title: string; description: string; color: 'success' | 'error' | 'neutral' } | null>(null)
@@ -49,29 +52,69 @@ async function sendPhoneCode() {
 async function verifyPhone() {
   phoneVerifying.value = true
   message.value = null
-  try { await $fetch('/api/auth/phone/verify', { method: 'POST', body: { code: phoneCode.value.trim() } }); message.value = { title: 'Phone verified', description: 'Your phone number is verified.', color: 'success' }; phoneCode.value=''; emit('refreshed') }
+  try {
+    const code = phoneCode.value.join('')
+    await $fetch('/api/auth/phone/verify', { method: 'POST', body: { code } })
+    message.value = { title: 'Phone verified', description: 'Your phone number is verified.', color: 'success' }
+    phoneCode.value = []
+    emit('refreshed')
+  }
   catch (error) { message.value = { title: 'Couldn’t verify phone', description: errorMessage(error, 'Check the code and try again.'), color: 'error' } }
   finally { phoneVerifying.value = false }
+}
+
+async function sendEmailCode() {
+  emailCodeSending.value = true
+  message.value = null
+  try {
+    const result = await $fetch<{ dispatched?: boolean; alreadyVerified?: boolean }>('/api/auth/email/send-code', { method: 'POST' })
+    message.value = result.alreadyVerified
+      ? { title: 'Email already verified', description: 'No new code is needed.', color: 'success' }
+      : { title: 'Verification code sent', description: 'Enter the 6-digit code sent to your email.', color: 'success' }
+  } catch (error) { message.value = { title: 'Couldn’t send code', description: errorMessage(error, 'Please try again later.'), color: 'error' } }
+  finally { emailCodeSending.value = false }
+}
+
+async function verifyEmailCode() {
+  emailVerifying.value = true
+  message.value = null
+  try {
+    const code = emailCode.value.join('')
+    await $fetch('/api/auth/email/verify-code', { method: 'POST', body: { code } })
+    message.value = { title: 'Email verified', description: 'Your email address is verified.', color: 'success' }
+    emailCode.value = []
+    emit('refreshed')
+  } catch (error) { message.value = { title: 'Couldn’t verify email', description: errorMessage(error, 'Check the code and try again.'), color: 'error' } }
+  finally { emailVerifying.value = false }
 }
 </script>
 
 <template>
   <UCard v-if="!emailVerified || !phoneVerified" class="mb-5" variant="subtle">
     <div class="space-y-3">
-      <div class="flex flex-col gap-3 rounded-md border border-default bg-default p-4 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex min-w-0 items-start gap-3">
-          <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
-            <UIcon name="i-lucide-mail-check" class="size-4" aria-hidden="true" />
-          </div>
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <p class="font-medium text-highlighted">Email verification</p>
-              <UBadge :color="emailVerified ? 'success' : 'warning'" variant="subtle">{{ emailVerified ? 'Verified' : 'Pending' }}</UBadge>
+      <div class="rounded-md border border-default bg-default p-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="flex min-w-0 items-start gap-3">
+            <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+              <UIcon name="i-lucide-mail-check" class="size-4" aria-hidden="true" />
             </div>
-            <p class="mt-1 text-sm text-muted">Verify your email address to secure account recovery and job updates.</p>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <p class="font-medium text-highlighted">Email verification</p>
+                <UBadge :color="emailVerified ? 'success' : 'warning'" variant="subtle">{{ emailVerified ? 'Verified' : 'Pending' }}</UBadge>
+              </div>
+              <p class="mt-1 text-sm text-muted">Verify with a magic link or a 6-digit code.</p>
+            </div>
+          </div>
+          <div v-if="!emailVerified" class="flex flex-wrap gap-2">
+            <UButton label="Send magic link" size="sm" color="neutral" variant="outline" :loading="emailSending" :disabled="emailSending" @click="resendEmail" />
+            <UButton label="Send code" size="sm" :loading="emailCodeSending" :disabled="emailCodeSending" @click="sendEmailCode" />
           </div>
         </div>
-        <UButton v-if="!emailVerified" label="Send verification email" size="sm" class="shrink-0" :loading="emailSending" :disabled="emailSending" @click="resendEmail" />
+        <div v-if="!emailVerified" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <UPinInput v-model="emailCode" :length="6" otp type="number" />
+          <UButton label="Verify code" size="sm" :loading="emailVerifying" :disabled="emailVerifying || emailCode.join('').length !== 6" @click="verifyEmailCode" />
+        </div>
       </div>
 
       <div class="rounded-md border border-default bg-default p-4">
@@ -90,9 +133,9 @@ async function verifyPhone() {
           </div>
           <UButton v-if="!phoneVerified" label="Send code" size="sm" class="shrink-0" :loading="phoneSending" :disabled="phoneSending || !phone" @click="sendPhoneCode" />
         </div>
-        <div v-if="!phoneVerified" class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-          <UInput v-model="phoneCode" name="phoneCode" placeholder="6-digit code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" class="sm:max-w-xs" />
-          <UButton label="Verify code" size="sm" :loading="phoneVerifying" :disabled="phoneVerifying || phoneCode.trim().length !== 6" @click="verifyPhone" />
+        <div v-if="!phoneVerified" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <UPinInput v-model="phoneCode" :length="6" otp type="number" />
+          <UButton label="Verify code" size="sm" :loading="phoneVerifying" :disabled="phoneVerifying || phoneCode.join('').length !== 6" @click="verifyPhone" />
         </div>
       </div>
     </div>
