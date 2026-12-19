@@ -183,10 +183,42 @@ function resetFilters() {
   onlyAvailable.value = false
   onlyFast.value = false
 }
+
+const { data: realData } = await useFetch<{ businesses: Array<{ id: number; name: string; description: string | null; location: string | null; logo: string | null; category: string | null; categorySlug: string | null }> }>('/api/businesses')
+const realBusinesses = computed(() => realData.value?.businesses ?? [])
+const saving = ref<number | null>(null)
+async function savePro(businessId: number) {
+  saving.value = businessId
+  try { await $fetch('/api/saved/toggle', { method: 'POST', body: { businessId } }) } finally { saving.value = null }
+}
 </script>
 
 <template>
   <div class="border-b border-default bg-default">
+    <UContainer v-if="realBusinesses.length" class="max-w-7xl py-8 sm:py-10">
+      <div class="flex items-end justify-between gap-4">
+        <div>
+          <p class="text-sm font-semibold text-primary">From your platform</p>
+          <h2 class="mt-1 text-2xl font-bold tracking-tight text-highlighted">Real businesses on LocalPro</h2>
+          <p class="mt-2 text-sm text-muted">Businesses that have onboarded can appear here.</p>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <UCard v-for="biz in realBusinesses" :key="biz.id" variant="outline" :ui="{ body: 'p-4 sm:p-5' }">
+          <div class="flex items-start gap-3">
+            <UAvatar :src="biz.logo || undefined" :alt="biz.name" size="md" />
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-semibold text-highlighted">{{ biz.name }}</p>
+              <p class="mt-0.5 truncate text-sm text-muted">{{ biz.category || 'Service provider' }}<span v-if="biz.location"> · {{ biz.location }}</span></p>
+            </div>
+          </div>
+          <p v-if="biz.description" class="mt-3 line-clamp-2 text-sm text-muted">{{ biz.description }}</p>
+          <div class="mt-4 flex items-center gap-2">
+            <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-heart" label="Save" :loading="saving === biz.id" @click="savePro(biz.id)" />
+          </div>
+        </UCard>
+      </div>
+    </UContainer>
     <!-- Top Architectural Header & Filter Bar -->
     <section class="relative overflow-hidden border-b border-default">
       <div class="attio-grid-bg attio-mask-radial pointer-events-none absolute inset-0 opacity-45" aria-hidden="true" />
