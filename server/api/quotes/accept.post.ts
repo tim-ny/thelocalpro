@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { useDb } from '../../db'
 import { jobs, quotes } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
+import { createNotification } from '../../utils/notifications'
 
 const schema = z.object({
   quoteId: z.coerce.number().int().positive(),
@@ -21,9 +22,11 @@ export default defineEventHandler(async (event) => {
     .select({
       quoteId: quotes.id,
       quoteStatus: quotes.status,
+      proId: quotes.proId,
       jobId: jobs.id,
       jobUserId: jobs.userId,
       jobStatus: jobs.status,
+      jobTitle: jobs.title,
     })
     .from(quotes)
     .innerJoin(jobs, eq(quotes.jobId, jobs.id))
@@ -37,6 +40,14 @@ export default defineEventHandler(async (event) => {
   await db.update(quotes).set({ status: 'accepted' }).where(eq(quotes.id, row.quoteId))
   await db.update(quotes).set({ status: 'declined' }).where(and(eq(quotes.jobId, row.jobId), ne(quotes.id, row.quoteId), eq(quotes.status, 'pending')))
   await db.update(jobs).set({ status: 'in_progress' }).where(eq(jobs.id, row.jobId))
+
+  await createNotification({
+    userId: row.proId,
+    type: 'quote_accepted',
+    title: 'Your quote was accepted',
+    body: `The customer accepted your quote for “${row.jobTitle}”.`,
+    href: '/pro/in-progress',
+  }).catch(() => null)
 
   return { ok: true }
 })

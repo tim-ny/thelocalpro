@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { useDb } from '../../../db'
 import { jobs, quotes } from '../../../db/schema'
 import { requireBusinessSession } from '../../../utils/business-access'
+import { createNotification } from '../../../utils/notifications'
 
 const schema = z.object({ jobId: z.coerce.number().int().positive() })
 
@@ -13,7 +14,7 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const [row] = await db
-    .select({ jobId: jobs.id, jobStatus: jobs.status, quoteStatus: quotes.status })
+    .select({ jobId: jobs.id, jobStatus: jobs.status, jobTitle: jobs.title, customerId: jobs.userId, quoteStatus: quotes.status })
     .from(jobs)
     .innerJoin(quotes, and(eq(quotes.jobId, jobs.id), eq(quotes.proId, userId)))
     .where(eq(jobs.id, parsed.data.jobId))
@@ -25,5 +26,8 @@ export default defineEventHandler(async (event) => {
   }
 
   await db.update(jobs).set({ status: 'completed' }).where(and(eq(jobs.id, row.jobId), eq(jobs.status, 'in_progress')))
+
+  await createNotification({ userId: row.customerId, type: 'job_completed', title: 'Job marked completed', body: `“${row.jobTitle}” was marked completed by the pro.`, href: '/in-progress-jobs' }).catch(() => null)
+
   return { ok: true }
 })

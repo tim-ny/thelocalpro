@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { useDb } from '../../db'
 import { jobs, quotes } from '../../db/schema'
 import { requireBusinessSession } from '../../utils/business-access'
+import { createNotification } from '../../utils/notifications'
 
 const schema = z.object({
   jobId: z.coerce.number().int().positive(),
@@ -17,7 +18,7 @@ export default defineEventHandler(async (event) => {
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid quote details.' })
 
   const db = useDb()
-  const [job] = await db.select({ id: jobs.id, status: jobs.status }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
+  const [job] = await db.select({ id: jobs.id, status: jobs.status, userId: jobs.userId, title: jobs.title }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
   if (!job || !['active', 'quoted'].includes(job.status)) throw createError({ statusCode: 404, statusMessage: 'Job not available for quoting.' })
 
   const existing = await db.select({ id: quotes.id }).from(quotes).where(and(eq(quotes.jobId, job.id), eq(quotes.proId, userId))).limit(1)
@@ -34,6 +35,16 @@ export default defineEventHandler(async (event) => {
     // Move job to quoted on first quote so customer sees it in Quoted (and it leaves Active).
     await db.update(jobs).set({ status: 'quoted' }).where(and(eq(jobs.id, job.id), eq(jobs.status, 'active')))
   }
+
+  await createNotification({
+    userId: job.userId,
+    type: parsed.data.accept ? 'quote_accepted_by_pro' : 'quote_received',
+    title: parsed.data.accept ? 'A pro accepted your budget' : 'New quote received',
+    body: parsed.data.accept
+      ? `Your job “${job.title}” was accepted and moved to in progress.`
+      : `You received a new quote for “${job.title}”.`,
+    href: parsed.data.accept ? '/in-progress-jobs' : '/quoted-jobs',
+  }).catch(() => null)
 
   return { ok: true, accepted: parsed.data.accept }
 })

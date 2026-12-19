@@ -1,8 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { useDb } from '../../db'
-import { jobs } from '../../db/schema'
+import { jobs, quotes } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
+import { createNotification } from '../../utils/notifications'
 
 const schema = z.object({ jobId: z.coerce.number().int().positive() })
 
@@ -14,10 +15,16 @@ export default defineEventHandler(async (event) => {
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid job.' })
 
   const db = useDb()
-  const [job] = await db.select({ id: jobs.id, userId: jobs.userId, status: jobs.status }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
+  const [job] = await db.select({ id: jobs.id, userId: jobs.userId, status: jobs.status, title: jobs.title }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
   if (!job || job.userId !== userId) throw createError({ statusCode: 404, statusMessage: 'Job not found.' })
   if (!['active', 'quoted'].includes(job.status)) throw createError({ statusCode: 409, statusMessage: 'Only active or quoted jobs can be cancelled.' })
 
   await db.update(jobs).set({ status: 'cancelled' }).where(and(eq(jobs.id, job.id), inArray(jobs.status, ['active', 'quoted'])))
+
+  const accepted = await db.select({ proId: quotes.proId }).from(quotes).where(and(eq(quotes.jobId, job.id), eq(quotes.status, 'accepted')))
+  for (const q of accepted) {
+    await createNotification({ userId: q.proId, type: 'job_cancelled', title: 'Job cancelled', body: `“${job.title}” was cancelled by the customer.`, href: '/pro/in-progress' }).catch(() => null)
+  }
+
   return { ok: true }
 })

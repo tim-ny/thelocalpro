@@ -401,6 +401,23 @@ export const reviews = pgTable(
   ],
 )
 
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    type: varchar('type', { length: 80 }).notNull(),
+    title: varchar('title', { length: 180 }).notNull(),
+    body: text('body'),
+    href: varchar('href', { length: 255 }),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('notifications_user_id_read_at_created_at_index').on(table.userId, table.readAt, table.createdAt),
+  ],
+)
+
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert
 export type Job = typeof jobs.$inferSelect
@@ -417,3 +434,5 @@ export type NewBusinessMember = typeof businessMembers.$inferInsert
 export type BusinessInvite = typeof businessInvites.$inferSelect
 export type Review = typeof reviews.$inferSelect
 export type NewReview = typeof reviews.$inferInsert
+export type Notification = typeof notifications.$inferSelect
+export type NewNotification = typeof notifications.$inferInsert
