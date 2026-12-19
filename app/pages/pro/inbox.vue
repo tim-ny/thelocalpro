@@ -10,50 +10,91 @@ const currentUserId = computed(() => Number(user.value?.id || 0))
 const { data, pending, error, refresh } = await useAsyncData<{ conversations: InboxConversation[] }>('pro-inbox', () => $fetch('/api/pro/inbox'))
 const conversations = computed(() => data.value?.conversations ?? [])
 
+type ThreadItem = { kind: 'message'; message: InboxMessage } | { kind: 'job'; id: string; label: string; meta?: string }
+
 const selectedId = ref('')
-const threadItems = ref<Array<{ kind: 'message'; message: InboxMessage }>>([])
+const messages = ref<InboxMessage[]>([])
+const threadItems = ref<ThreadItem[]>([])
 const messagesPending = ref(false)
 const messagesError = ref('')
 const mobileThread = ref(false)
 const draft = ref('')
 const sending = ref(false)
+let loadSeq = 0
 
 const selectedConversation = computed(() => conversations.value.find(c => c.id === selectedId.value) ?? null)
+
+function customerIdFor(conversation: InboxConversation): number {
+  if (conversation.customerId) return conversation.customerId
+  const m = conversation.id.match(/^customer:(\d+)$/)
+  return m ? Number(m[1]) : 0
+}
 
 function isMine(message: InboxMessage): boolean { return message.senderId === currentUserId.value }
 function formatMoney(cents: number): string { return `$${(cents / 100).toFixed(0)}` }
 function formatDate(value: string): string { return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(value)) }
 function quoteLabel(status: InboxConversation['quoteStatus']): string { return { pending: 'Quoted', accepted: 'Quote accepted', declined: 'Quote declined', withdrawn: 'Quote withdrawn' }[status] }
 
+function buildThreadItems(list: InboxMessage[], conversation: InboxConversation): ThreadItem[] {
+  const items: ThreadItem[] = []
+  let lastJobId: number | null = null
+  for (const message of list) {
+    if (message.jobId && message.jobId !== lastJobId) {
+      const job = (conversation.jobs ?? []).find(j => j.jobId === message.jobId)
+      const label = message.jobTitle || job?.jobTitle || `Job #${message.jobId}`
+      const meta = job ? `${quoteLabel(job.quoteStatus)} • ${formatMoney(job.quoteAmount)}` : 'Quote conversation'
+      items.push({ kind: 'job', id: `job-${message.jobId}-${message.id}`, label, meta })
+      lastJobId = message.jobId
+    }
+    items.push({ kind: 'message', message })
+  }
+  return items
+}
+
 async function openConversation(id: string) {
+  const seq = ++loadSeq
   selectedId.value = id
   mobileThread.value = true
-  messagesPending.value = true
   messagesError.value = ''
   const conversation = conversations.value.find(item => item.id === id)
-  if (!conversation) { messagesPending.value = false; return }
+  if (!conversation) return
+  const customerId = customerIdFor(conversation)
+  if (!customerId) { messagesError.value = 'Could not open conversation.'; return }
+  if (!threadItems.value.length || selectedId.value !== id) messagesPending.value = true
   try {
-    const result = await $fetch<{ messages: InboxMessage[] }>('/api/inbox/messages', { query: { jobId: conversation.jobId, proId: conversation.proId } })
-    threadItems.value = result.messages.map(message => ({ kind: 'message', message }))
-    await $fetch('/api/inbox/read', { method: 'POST', body: { jobId: conversation.jobId, proId: conversation.proId } })
-    await refresh()
-  } catch (e) { messagesError.value = e instanceof Error ? e.message : 'Couldn’t load conversation.' }
-  finally { messagesPending.value = false }
+    const result = await $fetch<{ messages: InboxMessage[] }>('/api/inbox/messages', { query: { jobId: 0, proId: conversation.proId, customerId } })
+    if (seq !== loadSeq) return
+    messages.value = result.messages
+    threadItems.value = buildThreadItems(result.messages, conversation)
+    await $fetch('/api/inbox/read', { method: 'POST', body: { jobId: 0, proId: conversation.proId, customerId } }).catch(() => null)
+  } catch (e) { if (seq === loadSeq) messagesError.value = e instanceof Error ? e.message : 'Couldn’t load conversation.' }
+  finally { if (seq === loadSeq) messagesPending.value = false }
 }
 
 async function sendMessage() {
   const body = draft.value.trim()
   const conversation = selectedConversation.value
   if (!body || !conversation || sending.value) return
+  const customerId = customerIdFor(conversation)
+  if (!customerId) return
   sending.value = true
   messagesError.value = ''
   try {
-    await $fetch('/api/inbox/messages', { method: 'POST', body: { jobId: conversation.jobId, proId: conversation.proId, body } })
+    const result = await $fetch<{ message: InboxMessage }>('/api/inbox/messages', { method: 'POST', body: { jobId: conversation.jobId, proId: conversation.proId, customerId, body } })
     draft.value = ''
-    await openConversation(conversation.id)
+    if (result?.message) {
+      messages.value = [...messages.value, result.message]
+      threadItems.value = buildThreadItems(messages.value, conversation)
+    }
+    refresh().catch(() => null)
   } catch (e) { messagesError.value = e instanceof Error ? e.message : 'Couldn’t send message.' }
   finally { sending.value = false }
 }
+
+watch(conversations, (list) => {
+  if (!list.length) { selectedId.value = ''; messages.value = []; threadItems.value = []; return }
+  // keep selection stable across refreshes to prevent UI glitch
+}, { immediate: true })
 
 let ws: WebSocket | null = null
 function connectInboxWs() {
@@ -62,20 +103,22 @@ function connectInboxWs() {
   ws = new WebSocket(`${proto}//${window.location.host}/ws/inbox`)
   ws.onmessage = (event) => {
     try {
-      const data = JSON.parse(String(event.data))
+      const data = JSON.parse(String(event.data)) as { type?: string; message?: InboxMessage }
       if (data?.type !== 'inbox.message' || !data.message) return
-      const msg = data.message as InboxMessage
+      const msg = data.message
       const conv = selectedConversation.value
-      if (conv && msg.jobId === conv.jobId) {
-        const belongs = msg.senderId === currentUserId.value || msg.recipientId === currentUserId.value
-        if (belongs && !threadItems.value.some(i => i.message.id === msg.id)) {
-          threadItems.value = [...threadItems.value, { kind: 'message', message: msg }]
+      if (conv) {
+        const cid = customerIdFor(conv)
+        const belongs = (msg.senderId === currentUserId.value && msg.recipientId === cid) || (msg.senderId === cid && msg.recipientId === currentUserId.value)
+        if (belongs && !messages.value.some(m => m.id === msg.id)) {
+          messages.value = [...messages.value, msg]
+          threadItems.value = buildThreadItems(messages.value, conv)
         }
       }
-      refresh()
+      refresh().catch(() => null)
     } catch { /* ignore */ }
   }
-  ws.onclose = () => { ws = null; setTimeout(() => { if (!ws) connectInboxWs() }, 2000) }
+  ws.onclose = () => { ws = null; setTimeout(() => { if (!ws && import.meta.client) connectInboxWs() }, 2000) }
 }
 
 onMounted(connectInboxWs)
@@ -99,7 +142,10 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-2">
                       <p class="truncate text-sm font-semibold text-highlighted">{{ conversation.proName }}</p>
-                      <UBadge v-if="conversation.unreadCount" size="xs">{{ conversation.unreadCount }}</UBadge>
+                      <div class="flex items-center gap-1.5">
+                        <UBadge v-if="(conversation.jobCount ?? 1) > 1" color="neutral" variant="subtle" size="xs">{{ conversation.jobCount }} jobs</UBadge>
+                        <UBadge v-if="conversation.unreadCount" size="xs">{{ conversation.unreadCount }}</UBadge>
+                      </div>
                     </div>
                     <p class="mt-0.5 truncate text-xs text-muted">{{ conversation.jobTitle }}</p>
                     <div class="mt-2 flex items-center justify-between gap-2 rounded-md bg-elevated/70 px-2 py-1.5 ring-1 ring-inset ring-default">
@@ -120,22 +166,33 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
             <UAvatar :src="selectedConversation.proAvatar || undefined" :alt="selectedConversation.proName" size="sm" />
             <div class="min-w-0 flex-1">
               <h2 class="truncate font-semibold text-highlighted">{{ selectedConversation.proName }}</h2>
-              <p class="truncate text-xs text-muted">{{ selectedConversation.jobTitle }}</p>
+              <p class="truncate text-xs text-muted">{{ (selectedConversation.jobCount ?? 1) > 1 ? `${selectedConversation.jobCount} job conversations` : selectedConversation.jobTitle }}</p>
             </div>
             <UBadge color="neutral" variant="subtle" class="shrink-0">{{ formatMoney(selectedConversation.quoteAmount) }}</UBadge>
           </header>
 
           <div class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4" aria-live="polite">
-            <div v-if="messagesPending" class="space-y-3"><USkeleton class="h-12 w-2/3" /><USkeleton class="ml-auto h-12 w-1/2" /></div>
+            <div v-if="messagesPending && !threadItems.length" class="space-y-3"><USkeleton class="h-12 w-2/3" /><USkeleton class="ml-auto h-12 w-1/2" /></div>
             <UEmpty v-else-if="!threadItems.length" icon="i-lucide-message-circle" title="No messages yet" description="Start the conversation." class="my-4" />
             <div v-else class="space-y-3">
-              <p v-for="item in threadItems" :key="item.message.id" class="flex" :class="isMine(item.message) ? 'justify-end' : 'justify-start'">
-                <span class="max-w-[85%] rounded-md px-3 py-2 text-sm leading-relaxed sm:max-w-[75%]" :class="isMine(item.message) ? 'bg-primary text-inverted' : 'bg-muted text-highlighted'">
-                  <span class="block whitespace-pre-wrap break-words">{{ item.message.body }}</span>
-                  <span class="mt-1 block text-[10px] opacity-70">{{ formatDate(item.message.createdAt) }}</span>
-                </span>
-              </p>
+              <template v-for="item in threadItems" :key="`${item.kind}-${item.kind === 'message' ? item.message.id : item.id}`">
+                <div v-if="item.kind === 'job'" class="flex items-center gap-3 py-1">
+                  <div class="h-px flex-1 bg-default" />
+                  <div class="max-w-[85%] rounded-full border border-default bg-elevated/60 px-3 py-1 text-center">
+                    <p class="truncate text-[11px] font-medium text-highlighted">{{ item.label }}</p>
+                    <p v-if="item.meta" class="text-[10px] text-muted">{{ item.meta }}</p>
+                  </div>
+                  <div class="h-px flex-1 bg-default" />
+                </div>
+                <p v-else class="flex" :class="isMine(item.message) ? 'justify-end' : 'justify-start'">
+                  <span class="max-w-[85%] rounded-md px-3 py-2 text-sm leading-relaxed sm:max-w-[75%]" :class="isMine(item.message) ? 'bg-primary text-inverted' : 'bg-muted text-highlighted'">
+                    <span class="block whitespace-pre-wrap break-words">{{ item.message.body }}</span>
+                    <span class="mt-1 block text-[10px] opacity-70">{{ formatDate(item.message.createdAt) }}</span>
+                  </span>
+                </p>
+              </template>
             </div>
+            <p v-if="messagesPending && threadItems.length" class="text-xs text-muted">Updating conversation…</p>
             <UAlert v-if="messagesError" title="Message issue" :description="messagesError" color="error" variant="subtle" />
           </div>
 
