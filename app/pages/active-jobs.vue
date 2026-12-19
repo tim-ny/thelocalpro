@@ -11,6 +11,8 @@ const { open: openPostJobModal } = usePostJobModal()
       title="Jobs awaiting quotes"
       :jobs="activeJobs"
       :pending="pending"
+      allow-cancel
+      status-action-scope="customer"
       empty-description="When you post a job, it will appear here while local pros send quotes."
       empty-icon="i-lucide-circle-dot"
       :action-click="openPostJobModal"

@@ -10,6 +10,8 @@ useSeoMeta({ title: 'Jobs in progress', robots: 'noindex, follow' })
         title="Jobs in progress"
         :jobs="inProgressJobs"
         :pending="pending"
+        allow-complete
+        status-action-scope="pro"
         empty-description="Jobs you’re working on will appear here."
         empty-icon="i-lucide-hammer"
         action-label="View quoted jobs"

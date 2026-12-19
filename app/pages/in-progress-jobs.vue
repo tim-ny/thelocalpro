@@ -59,6 +59,8 @@ function countFor(
         title="Job history"
         :jobs="filteredJobs(allJobs)"
         :pending="pending"
+        allow-complete
+        status-action-scope="customer"
         :empty-description="
           selectedStatus === 'all'
             ? 'Jobs that are in progress, completed, or cancelled will appear here. Active and quoted jobs stay in their own tabs.'

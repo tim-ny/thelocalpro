@@ -14,6 +14,9 @@ const props = withDefaults(
     actionClick?: () => void
     showQuotes?: boolean
     allowAcceptQuote?: boolean
+    allowCancel?: boolean
+    allowComplete?: boolean
+    statusActionScope?: 'customer' | 'pro'
   }>(),
   {
     jobs: () => [],
@@ -24,11 +27,21 @@ const props = withDefaults(
     actionClick: undefined,
     showQuotes: false,
     allowAcceptQuote: false,
+    allowCancel: false,
+    allowComplete: false,
+    statusActionScope: 'customer',
   },
 )
 
 const acceptingQuoteId = ref<number | null>(null)
 const acceptNotice = ref<{ quoteId: number; color: 'success' | 'error'; title: string } | null>(null)
+const actionBusyId = ref<number | null>(null)
+const actionNotice = ref<{ jobId: number; color: 'success' | 'error'; title: string } | null>(null)
+
+async function refreshScope() {
+  if (props.statusActionScope === 'pro') await refreshNuxtData('pro-dashboard')
+  else await refreshNuxtData('customer-dashboard')
+}
 
 async function acceptQuote(quoteId: number) {
   acceptingQuoteId.value = quoteId
@@ -42,6 +55,37 @@ async function acceptQuote(quoteId: number) {
     acceptNotice.value = { quoteId, color: 'error', title: err?.data?.statusMessage || err?.message || 'Could not accept quote.' }
   } finally {
     acceptingQuoteId.value = null
+  }
+}
+
+async function cancelJob(jobId: number) {
+  actionBusyId.value = jobId
+  actionNotice.value = null
+  try {
+    await $fetch('/api/jobs/cancel', { method: 'POST', body: { jobId } })
+    actionNotice.value = { jobId, color: 'success', title: 'Job cancelled.' }
+    await refreshScope()
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    actionNotice.value = { jobId, color: 'error', title: err?.data?.statusMessage || err?.message || 'Could not cancel job.' }
+  } finally {
+    actionBusyId.value = null
+  }
+}
+
+async function completeJob(jobId: number) {
+  actionBusyId.value = jobId
+  actionNotice.value = null
+  try {
+    const endpoint = props.statusActionScope === 'pro' ? '/api/pro/jobs/complete' : '/api/jobs/complete'
+    await $fetch(endpoint, { method: 'POST', body: { jobId } })
+    actionNotice.value = { jobId, color: 'success', title: 'Job marked as completed.' }
+    await refreshScope()
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    actionNotice.value = { jobId, color: 'error', title: err?.data?.statusMessage || err?.message || 'Could not complete job.' }
+  } finally {
+    actionBusyId.value = null
   }
 }
 
@@ -359,6 +403,38 @@ function postedLabel(value: string): string {
                 <span>{{ job.matchedPros }} pros</span>
               </li>
             </ul>
+
+            <div v-if="(props.allowCancel && ['active','quoted'].includes(job.status)) || (props.allowComplete && job.status === 'in_progress')" class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-4">
+              <UButton
+                v-if="props.allowCancel && ['active','quoted'].includes(job.status)"
+                label="Cancel job"
+                size="xs"
+                color="neutral"
+                variant="outline"
+                :loading="actionBusyId === job.id"
+                :disabled="actionBusyId !== null"
+                @click="cancelJob(job.id)"
+              />
+              <UButton
+                v-if="props.allowComplete && job.status === 'in_progress'"
+                label="Mark completed"
+                size="xs"
+                color="primary"
+                variant="soft"
+                :loading="actionBusyId === job.id"
+                :disabled="actionBusyId !== null"
+                @click="completeJob(job.id)"
+              />
+              <NuxtLink to="/support" class="text-xs text-muted underline-offset-2 hover:underline">Report issue</NuxtLink>
+            </div>
+
+            <UAlert
+              v-if="actionNotice && actionNotice.jobId === job.id"
+              class="mt-3"
+              :color="actionNotice.color"
+              variant="subtle"
+              :title="actionNotice.title"
+            />
 
             <div v-if="$slots.actions" class="mt-4 border-t border-default pt-4">
               <slot name="actions" :job="job" />
