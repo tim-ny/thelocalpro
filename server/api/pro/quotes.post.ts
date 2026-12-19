@@ -1,7 +1,7 @@
 import { and, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { useDb } from '../../db'
-import { jobs, quotes } from '../../db/schema'
+import { jobs, messages, quotes } from '../../db/schema'
 import { requireBusinessSession } from '../../utils/business-access'
 import { createNotification } from '../../utils/notifications'
 
@@ -36,14 +36,26 @@ export default defineEventHandler(async (event) => {
     await db.update(jobs).set({ status: 'quoted' }).where(and(eq(jobs.id, job.id), eq(jobs.status, 'active')))
   }
 
+  // Create an inbox message so the quote opens as a DM conversation for bargaining.
+  const amountLabel = `$${(parsed.data.amount / 100).toFixed(0)}`
+  const quoteMessage = parsed.data.accept
+    ? `I can take this job for ${amountLabel}. I’ve accepted the listed budget — we can confirm details here.`
+    : `Hi! I sent a quote for ${amountLabel} for “${job.title}”. Happy to discuss scope, timing, or price here.`
+  await db.insert(messages).values({
+    jobId: job.id,
+    senderId: userId,
+    recipientId: job.userId,
+    body: quoteMessage,
+  }).catch(() => null)
+
   await createNotification({
     userId: job.userId,
     type: parsed.data.accept ? 'quote_accepted_by_pro' : 'quote_received',
     title: parsed.data.accept ? 'A pro accepted your budget' : 'New quote received',
     body: parsed.data.accept
       ? `Your job “${job.title}” was accepted and moved to in progress.`
-      : `You received a new quote for “${job.title}”.`,
-    href: parsed.data.accept ? '/in-progress-jobs' : '/quoted-jobs',
+      : `You received a new quote for “${job.title}”. Open the conversation to discuss or bargain.`,
+    href: parsed.data.accept ? '/in-progress-jobs' : '/inbox',
   }).catch(() => null)
 
   return { ok: true, accepted: parsed.data.accept }
