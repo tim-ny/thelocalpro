@@ -28,6 +28,7 @@ CREATE TABLE "jobs" (
 	"user_id" integer NOT NULL,
 	"title" varchar(180) NOT NULL,
 	"category" varchar(80),
+	"specialization" varchar(160),
 	"description" text NOT NULL,
 	"location" varchar(255),
 	"budget_min" integer,

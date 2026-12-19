@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { useDb } from '../../db'
 import { jobs, quotes } from '../../db/schema'
@@ -7,6 +7,8 @@ import { requireBusinessSession } from '../../utils/business-access'
 const schema = z.object({
   jobId: z.coerce.number().int().positive(),
   amount: z.coerce.number().int().positive().max(100000000),
+  // When true, SP accepts the job at this amount (deal closed) and work can start.
+  accept: z.boolean().optional().default(false),
 })
 
 export default defineEventHandler(async (event) => {
@@ -16,11 +18,22 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const [job] = await db.select({ id: jobs.id, status: jobs.status }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
-  if (!job || job.status !== 'active') throw createError({ statusCode: 404, statusMessage: 'Job not available for quoting.' })
+  if (!job || !['active', 'quoted'].includes(job.status)) throw createError({ statusCode: 404, statusMessage: 'Job not available for quoting.' })
 
   const existing = await db.select({ id: quotes.id }).from(quotes).where(and(eq(quotes.jobId, job.id), eq(quotes.proId, userId))).limit(1)
   if (existing[0]) throw createError({ statusCode: 409, statusMessage: 'You already quoted this job.' })
 
-  await db.insert(quotes).values({ jobId: job.id, proId: userId, amount: parsed.data.amount, status: 'pending' })
-  return { ok: true }
+  const quoteStatus = parsed.data.accept ? 'accepted' : 'pending'
+  await db.insert(quotes).values({ jobId: job.id, proId: userId, amount: parsed.data.amount, status: quoteStatus })
+
+  if (parsed.data.accept) {
+    // Deal closed: mark job in progress and decline other pending quotes.
+    await db.update(jobs).set({ status: 'in_progress' }).where(and(eq(jobs.id, job.id), ne(jobs.status, 'completed'), ne(jobs.status, 'cancelled')))
+    await db.update(quotes).set({ status: 'declined' }).where(and(eq(quotes.jobId, job.id), ne(quotes.proId, userId), eq(quotes.status, 'pending')))
+  } else if (job.status === 'active') {
+    // Move job to quoted on first quote so customer sees it in Quoted (and it leaves Active).
+    await db.update(jobs).set({ status: 'quoted' }).where(and(eq(jobs.id, job.id), eq(jobs.status, 'active')))
+  }
+
+  return { ok: true, accepted: parsed.data.accept }
 })

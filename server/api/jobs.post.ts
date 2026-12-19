@@ -43,6 +43,7 @@ export default defineEventHandler(async (event) => {
           userId,
           title: parsed.data.title,
           category: parsed.data.category?.trim() || null,
+          specialization: parsed.data.specialization?.trim() || null,
           description: parsed.data.description,
           location: parsed.data.location,
           budgetMin: parsed.data.budgetMin ?? null,
@@ -76,20 +77,24 @@ export default defineEventHandler(async (event) => {
 
   if (!inserted) throw createError({ statusCode: 500, statusMessage: 'We couldn’t post your job. Please try again.' })
 
-  // Match eligible businesses (location + radius + service/category).
-  try {
-    await matchJobRecordToBusinesses({
-      id: inserted.id,
-      userId: inserted.userId,
-      category: inserted.category || '',
-      location: inserted.location,
-      status: inserted.status,
-    })
-  } catch (error) {
-    console.error('[jobs] job matching failed', error)
-  }
+  // Queue matching to eligible SPs so the customer gets an immediate success response.
+  void runTask('jobs:match', { payload: { jobId: inserted.id } }).catch(async (error) => {
+    console.error('[jobs] failed to queue job matching, running fallback', { jobId: inserted.id, error })
+    try {
+      await matchJobRecordToBusinesses({
+        id: inserted.id,
+        userId: inserted.userId,
+        category: inserted.category || '',
+        location: inserted.location,
+        status: inserted.status,
+      })
+    } catch (fallbackError) {
+      console.error('[jobs] fallback job matching failed', { jobId: inserted.id, error: fallbackError })
+    }
+  })
 
   return {
+    success: true,
     job: {
       ...inserted,
       createdAt: inserted.createdAt.toISOString(),

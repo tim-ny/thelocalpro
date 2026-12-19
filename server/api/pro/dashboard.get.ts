@@ -1,12 +1,8 @@
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { useDb } from '../../db'
-import { jobs, jobMatches, locations, messages, quotes, businesses, users, workCategories } from '../../db/schema'
+import { jobs, jobMatches, locations, messages, quotes, users, workCategories } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
 import { getActiveBusinessContext } from '../../utils/business-access'
-
-function safeJsonNumberArray(value: string | null | undefined): number[] {
-  try { const parsed = JSON.parse(value || '[]'); return Array.isArray(parsed) ? parsed.filter((v) => Number.isInteger(v)) : [] } catch { return [] }
-}
 
 
 export default defineEventHandler(async (event) => {
@@ -23,15 +19,15 @@ export default defineEventHandler(async (event) => {
   const profile = ctx.active
 
   let category: { id: number; name: string; slug: string } | null = null
-  let businessCoords: { lat: number; lng: number } | null = null
   if (profile?.categoryId) {
     category = (await db.select({ id: workCategories.id, name: workCategories.name, slug: workCategories.slug }).from(workCategories).where(eq(workCategories.id, profile.categoryId)).limit(1))[0] || null
   }
-  if (profile?.locationId) {
-    const loc = (await db.select({ latitude: locations.latitude, longitude: locations.longitude }).from(locations).where(eq(locations.id, profile.locationId)).limit(1))[0]
-    if (loc) businessCoords = { lat: Number(loc.latitude), lng: Number(loc.longitude) }
-  }
   const radiusKm = profile?.serviceRadiusKm ?? 5
+
+  const proQuotes = await db.select({ jobId: quotes.jobId, status: quotes.status, amount: quotes.amount, createdAt: quotes.createdAt }).from(quotes).where(eq(quotes.proId, userId))
+  const quotedJobIds = proQuotes.filter(q => q.status === 'pending' || q.status === 'accepted').map(q => q.jobId)
+  const handledJobIds = [...new Set(proQuotes.map(q => q.jobId))]
+  const alreadyQuotedJobIds = new Set(proQuotes.map(q => q.jobId))
 
   let eligibleJobs: any[] = []
   if (profile) {
@@ -44,15 +40,12 @@ export default defineEventHandler(async (event) => {
       })
       .from(jobMatches)
       .innerJoin(jobs, eq(jobMatches.jobId, jobs.id))
-      .where(and(eq(jobMatches.businessId, profile.id), eq(jobs.status, 'active'), ne(jobs.userId, userId)))
+      .where(and(eq(jobMatches.businessId, profile.id), inArray(jobs.status, ['active', 'quoted']), ne(jobs.userId, userId)))
       .orderBy(desc(jobMatches.score), desc(jobs.createdAt))
       .limit(50)
-    eligibleJobs = matched
+    // Exclude jobs this pro already quoted (they belong in Quoted/Handled, not "to quote").
+    eligibleJobs = matched.filter(job => !alreadyQuotedJobIds.has(job.id))
   }
-
-  const proQuotes = await db.select({ jobId: quotes.jobId, status: quotes.status, amount: quotes.amount, createdAt: quotes.createdAt }).from(quotes).where(eq(quotes.proId, userId))
-  const quotedJobIds = proQuotes.filter(q => q.status === 'pending' || q.status === 'accepted').map(q => q.jobId)
-  const handledJobIds = [...new Set(proQuotes.map(q => q.jobId))]
 
   let quotedJobs: any[] = []
   let inProgressJobs: any[] = []

@@ -13,6 +13,7 @@ const props = withDefaults(
     actionLabel?: string
     actionClick?: () => void
     showQuotes?: boolean
+    allowAcceptQuote?: boolean
   }>(),
   {
     jobs: () => [],
@@ -22,8 +23,27 @@ const props = withDefaults(
     actionLabel: 'Post a job',
     actionClick: undefined,
     showQuotes: false,
+    allowAcceptQuote: false,
   },
 )
+
+const acceptingQuoteId = ref<number | null>(null)
+const acceptNotice = ref<{ quoteId: number; color: 'success' | 'error'; title: string } | null>(null)
+
+async function acceptQuote(quoteId: number) {
+  acceptingQuoteId.value = quoteId
+  acceptNotice.value = null
+  try {
+    await $fetch('/api/quotes/accept', { method: 'POST', body: { quoteId } })
+    acceptNotice.value = { quoteId, color: 'success', title: 'Quote accepted. Job moved to In progress.' }
+    await refreshNuxtData('customer-dashboard')
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    acceptNotice.value = { quoteId, color: 'error', title: err?.data?.statusMessage || err?.message || 'Could not accept quote.' }
+  } finally {
+    acceptingQuoteId.value = null
+  }
+}
 
 const page = ref(1)
 const pageSize = 10
@@ -262,17 +282,36 @@ function postedLabel(value: string): string {
                 <p class="text-xs text-muted">Compare and choose the best fit</p>
               </div>
               <div class="space-y-2">
-                <div v-for="q in job.quotes" :key="q.id" class="flex flex-col gap-2 rounded-md border border-default bg-default p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div v-for="(q, index) in job.quotes" :key="q.id" class="flex flex-col gap-2 rounded-md border border-default bg-default p-3 sm:flex-row sm:items-center sm:justify-between" :class="index === 0 && job.quotes.length > 1 ? 'ring-1 ring-inset ring-primary/20' : ''">
                   <div class="min-w-0">
-                    <p class="truncate text-sm font-medium text-highlighted">{{ q.businessName || q.proName || 'Pro' }}</p>
+                    <div class="flex items-center gap-2">
+                      <p class="truncate text-sm font-medium text-highlighted">{{ q.businessName || q.proName || 'Pro' }}</p>
+                      <UBadge v-if="index === 0 && job.quotes.length > 1" color="primary" variant="subtle" size="xs">New</UBadge>
+                    </div>
                     <p class="text-xs text-muted">{{ q.proName || 'Business owner' }} · {{ new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(q.createdAt)) }}</p>
                   </div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <UBadge color="neutral" variant="subtle" class="capitalize">{{ q.status }}</UBadge>
                     <p class="text-sm font-semibold text-highlighted">{{ formatMoney(q.amount) }}</p>
+                    <UButton
+                      v-if="props.allowAcceptQuote && q.status === 'pending'"
+                      label="Accept"
+                      size="xs"
+                      color="primary"
+                      :loading="acceptingQuoteId === q.id"
+                      :disabled="acceptingQuoteId !== null"
+                      @click="acceptQuote(q.id)"
+                    />
                   </div>
                 </div>
               </div>
+              <UAlert
+                v-if="acceptNotice && job.quotes.some(q => q.id === acceptNotice?.quoteId)"
+                class="mt-2"
+                :color="acceptNotice.color"
+                variant="subtle"
+                :title="acceptNotice.title"
+              />
             </div>
 
             <ul class="mt-3 flex flex-wrap items-center gap-2 text-xs">
@@ -320,6 +359,10 @@ function postedLabel(value: string): string {
                 <span>{{ job.matchedPros }} pros</span>
               </li>
             </ul>
+
+            <div v-if="$slots.actions" class="mt-4 border-t border-default pt-4">
+              <slot name="actions" :job="job" />
+            </div>
           </article>
         </UCard>
       </li>

@@ -1,6 +1,15 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import { useDb } from '../db'
-import { businesses, jobMatches, jobs, locations, workCategories } from '../db/schema'
+import { businesses, jobMatches, jobs, locations, workCategories, workServices } from '../db/schema'
+
+function parseServiceIds(value: string | null | undefined): number[] {
+  try {
+    const parsed = JSON.parse(value || '[]')
+    return Array.isArray(parsed) ? parsed.filter((v): v is number => Number.isInteger(v)) : []
+  } catch {
+    return []
+  }
+}
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number) {
   const toRad = (v: number) => v * Math.PI / 180
@@ -15,6 +24,7 @@ type JobForMatch = {
   id: number
   userId: number
   category: string | null
+  specialization?: string | null
   location: string | null
   status: string
 }
@@ -25,6 +35,7 @@ export async function matchJobToBusinesses(jobId: number) {
     id: jobs.id,
     userId: jobs.userId,
     category: jobs.category,
+    specialization: jobs.specialization,
     location: jobs.location,
     status: jobs.status,
   }).from(jobs).where(eq(jobs.id, jobId)).limit(1)
@@ -45,6 +56,17 @@ export async function matchJobRecordToBusinesses(job: JobForMatch) {
 
   if (!category) return { matched: 0 }
 
+  // Resolve specialization (service) when provided; prevents matching businesses outside the requested specialization.
+  let requiredServiceId: number | null = null
+  if (job.specialization) {
+    const [service] = await db.select({ id: workServices.id })
+      .from(workServices)
+      .where(and(eq(workServices.categoryId, category.id), eq(workServices.slug, job.specialization), eq(workServices.isActive, true)))
+      .limit(1)
+    if (!service) return { matched: 0 }
+    requiredServiceId = service.id
+  }
+
   // Candidate businesses: onboarded, same category, not same owner
   const candidates = await db.select({
     id: businesses.id,
@@ -53,6 +75,7 @@ export async function matchJobRecordToBusinesses(job: JobForMatch) {
     location: businesses.location,
     serviceRadiusKm: businesses.serviceRadiusKm,
     categoryId: businesses.categoryId,
+    serviceIds: businesses.serviceIds,
     onboardingCompletedAt: businesses.onboardingCompletedAt,
   }).from(businesses).where(and(eq(businesses.categoryId, category.id), isNotNull(businesses.onboardingCompletedAt)))
 
@@ -77,12 +100,16 @@ export async function matchJobRecordToBusinesses(job: JobForMatch) {
 
   for (const biz of candidates) {
     if (biz.userId === job.userId) continue // don't match owner's own job
+    if (requiredServiceId !== null) {
+      const serviceIds = parseServiceIds(biz.serviceIds)
+      if (!serviceIds.includes(requiredServiceId)) continue
+    }
 
     const radiusKm = biz.serviceRadiusKm ?? 5
     const bizCoords = biz.locationId ? locMap.get(biz.locationId) : undefined
 
     let distanceKm: number | null = null
-    let eligible = false
+    let eligible: boolean
 
     if (jobCoords && bizCoords) {
       distanceKm = Math.round(haversineKm(bizCoords.lat, bizCoords.lng, jobCoords.lat, jobCoords.lng) * 10) / 10
@@ -90,7 +117,7 @@ export async function matchJobRecordToBusinesses(job: JobForMatch) {
     } else {
       // Fallback: exact location name match
       eligible = !!job.location && !!biz.location && job.location === biz.location
-      distanceKm = eligible ? 0 : null
+      if (eligible) distanceKm = 0
     }
 
     if (!eligible) continue

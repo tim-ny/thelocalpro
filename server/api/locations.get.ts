@@ -7,20 +7,20 @@ const querySchema = z.object({
   q: z.string().trim().max(120).optional().default(''),
   lat: z.coerce.number().min(-90).max(90).optional(),
   lng: z.coerce.number().min(-180).max(180).optional(),
-  limit: z.coerce.number().int().min(1).max(20).optional().default(10),
+  limit: z.coerce.number().int().min(1).max(200).optional().default(20),
 })
 
-type CacheEntry = { expiresAt: number; data: any }
+type CacheEntry = { expiresAt: number; data: unknown }
 const cache = new Map<string, CacheEntry>()
 const TTL_MS = 60_000
 
-function getCache(key: string) {
+function getCache(key: string): unknown | null {
   const hit = cache.get(key)
   if (!hit) return null
   if (hit.expiresAt < Date.now()) { cache.delete(key); return null }
   return hit.data
 }
-function setCache(key: string, data: any) {
+function setCache(key: string, data: unknown) {
   cache.set(key, { expiresAt: Date.now() + TTL_MS, data })
   if (cache.size > 200) {
     const now = Date.now()

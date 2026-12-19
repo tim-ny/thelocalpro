@@ -76,6 +76,12 @@ export default defineNuxtConfig({
     format: ['webp'],
   },
 
+  nitro: {
+    experimental: {
+      tasks: true,
+    },
+  },
+
   routeRules: {
     '/api/health/**': { cache: false },
     '/api/auth/**': { cache: false },

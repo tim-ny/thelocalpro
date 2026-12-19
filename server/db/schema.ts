@@ -195,6 +195,7 @@ export const jobs = pgTable(
     userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     title: varchar('title', { length: 180 }).notNull(),
     category: varchar('category', { length: 80 }),
+    specialization: varchar('specialization', { length: 160 }),
     description: text('description').notNull(),
     location: varchar('location', { length: 255 }),
     budgetMin: integer('budget_min'),

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
-import { categories } from '../data/landing'
 import type { DashboardResponse } from '../../shared/types/dashboard'
 
 const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
@@ -11,6 +10,7 @@ const PENDING_JOB_KEY = 'localpro.pendingJob'
 interface JobState {
   title: string
   category: string
+  specialization: string
   description: string
   location: string
   budgetMin: string
@@ -19,8 +19,19 @@ interface JobState {
   agreeToTerms: boolean
 }
 
+interface CategoryOption {
+  id: number
+  name: string
+  slug: string
+  services: Array<{ id: number; name: string; slug: string }>
+}
+interface LocationOption {
+  id: number
+  name: string
+}
+
 function emptyState(): JobState {
-  return { title: '', category: '', description: '', location: '', budgetMin: '', budgetMax: '', preferredTiming: '', agreeToTerms: false }
+  return { title: '', category: '', specialization: '', description: '', location: '', budgetMin: '', budgetMax: '', preferredTiming: '', agreeToTerms: false }
 }
 
 const state = reactive<JobState>(emptyState())
@@ -31,7 +42,14 @@ const selectedFiles = ref<File[]>([])
 
 const { loggedIn } = useUserSession()
 
-const categoryOptions = categories.map(item => ({ label: item.name, value: item.slug }))
+const { data: categoriesData } = await useFetch<{ categories: CategoryOption[] }>('/api/work-categories', { default: () => ({ categories: [] }) })
+const { data: locationsData } = await useFetch<{ locations: LocationOption[] }>('/api/locations', { query: { limit: 200 }, default: () => ({ locations: [] }) })
+
+const categoryOptions = computed(() => (categoriesData.value?.categories ?? []).map(item => ({ label: item.name, value: item.slug })))
+const selectedCategory = computed(() => (categoriesData.value?.categories ?? []).find(item => item.slug === state.category) || null)
+const specializationOptions = computed(() => (selectedCategory.value?.services ?? []).map(service => ({ label: service.name, value: service.slug })))
+const locationOptions = computed(() => (locationsData.value?.locations ?? []).map(loc => ({ label: loc.name, value: loc.name })))
+
 const timingOptions = [
   { label: 'As soon as possible', value: 'asap' },
   { label: 'Within 1 week', value: '1-week' },
@@ -50,12 +68,17 @@ const submitLabel = computed(() => {
   return props.compact ? 'Post job' : 'Post job + get quotes'
 })
 
+watch(() => state.category, () => {
+  state.specialization = ''
+})
+
 function validate(formState: Partial<JobState>): FormError[] {
   const errors: FormError[] = []
   if (!formState.title?.trim() || formState.title.trim().length < 3) errors.push({ name: 'title', message: 'Add a short title.' })
   if (!formState.category) errors.push({ name: 'category', message: 'Choose a category.' })
+  if (!formState.specialization) errors.push({ name: 'specialization', message: 'Choose a specialization.' })
   if (!formState.description?.trim() || formState.description.trim().length < 20) errors.push({ name: 'description', message: 'Describe the work in at least 20 characters.' })
-  if (!formState.location?.trim()) errors.push({ name: 'location', message: 'Add a city or ZIP.' })
+  if (!formState.location?.trim()) errors.push({ name: 'location', message: 'Choose a location from the list.' })
   const moneyPattern = /^\d+(\.\d{1,2})?$/
   if (formState.budgetMin?.trim() && (!moneyPattern.test(formState.budgetMin.trim()) || Number(formState.budgetMin) < 0)) errors.push({ name: 'budgetMin', message: 'Enter a valid amount (numbers only).' })
   if (formState.budgetMax?.trim() && (!moneyPattern.test(formState.budgetMax.trim()) || Number(formState.budgetMax) < 0)) errors.push({ name: 'budgetMax', message: 'Enter a valid amount (numbers only).' })
@@ -82,6 +105,7 @@ function snapshot(formState: JobState | Partial<JobState>): Partial<JobState> {
   return {
     title: formState.title ?? '',
     category: formState.category ?? '',
+    specialization: formState.specialization ?? '',
     description: formState.description ?? '',
     location: formState.location ?? '',
     budgetMin: formState.budgetMin ?? '',
@@ -108,20 +132,27 @@ function onFilesChange(event: Event) {
   }
 
   const withinCount = allowed.slice(0, MAX_ATTACHMENTS)
+  if (allowed.length > MAX_ATTACHMENTS) {
+    notice.value = { title: 'Too many attachments', description: 'You can upload up to 5 images per post.', color: 'error' }
+  }
+
   let total = 0
   const withinSize: File[] = []
   for (const file of withinCount) {
     total += file.size
     if (total > MAX_TOTAL_BYTES) {
-      notice.value = { title: 'Attachments too large', description: 'Total attachment size must be 5 MB or less.', color: 'error' }
+      notice.value = { title: 'Attachments too large', description: 'Total attachment size must be 5 MB or less per post.', color: 'error' }
       break
     }
     withinSize.push(file)
   }
 
   selectedFiles.value = withinSize
-  if (withinSize.length === allowed.length && total <= MAX_TOTAL_BYTES) {
+  if (withinSize.length && withinSize.length === allowed.length && total <= MAX_TOTAL_BYTES && allowed.length <= MAX_ATTACHMENTS) {
     notice.value = null
+  }
+  if (!withinSize.length) {
+    // keep notice if it explains why selection was rejected
   }
   input.value = ''
 }
@@ -129,8 +160,8 @@ function onFilesChange(event: Event) {
 async function uploadSelectedFiles() {
   if (!selectedFiles.value.length) return []
   const totalBytes = selectedFiles.value.reduce((sum, file) => sum + file.size, 0)
-  if (selectedFiles.value.length > MAX_ATTACHMENTS) throw new Error('You can upload up to 5 images.')
-  if (totalBytes > MAX_TOTAL_BYTES) throw new Error('Total attachment size must be 5 MB or less.')
+  if (selectedFiles.value.length > MAX_ATTACHMENTS) throw new Error('You can upload up to 5 images per post.')
+  if (totalBytes > MAX_TOTAL_BYTES) throw new Error('Total attachment size must be 5 MB or less per post.')
 
   const body = new FormData()
   for (const file of selectedFiles.value) body.append('files', file)
@@ -189,6 +220,7 @@ async function onSubmit(event: FormSubmitEvent<JobState>) {
       body: {
         title: formState.title.trim(),
         category: formState.category,
+        specialization: formState.specialization,
         description: formState.description.trim(),
         location: formState.location.trim(),
         budgetMin: dollarsToCents(formState.budgetMin),
@@ -201,17 +233,16 @@ async function onSubmit(event: FormSubmitEvent<JobState>) {
     sessionStorage.removeItem(PENDING_JOB_KEY)
     Object.assign(state, emptyState())
     selectedFiles.value = []
-    notice.value = { title: 'Job posted successfully', description: 'Your job is live. Local pros can now review it and send quotes.', color: 'success' }
+    notice.value = { title: 'Job posted successfully', description: 'Your job is live. We’re matching it with eligible local pros now.', color: 'success' }
     emit('posted')
   }
   catch (error) {
-    const statusCode = typeof error === 'object' && error !== null && 'statusCode' in error ? Number(error.statusCode) : 0
+    const statusCode = typeof error === 'object' && error !== null && 'statusCode' in error ? Number((error as { statusCode?: number }).statusCode) : 0
     if (statusCode === 428) await refreshVerification()
     notice.value = { title: 'Couldn’t post your job', description: getFetchErrorMessage(error, 'Please check your details + try again.'), color: 'error' }
   }
   finally { submitting.value = false }
 }
-
 
 async function goToLoginWithPendingJob() {
   savePendingJob(state)
@@ -235,23 +266,70 @@ onMounted(async () => { restorePendingJob(); await refreshVerification() })
 
     <UCard :class="!props.compact && guest ? 'mt-6' : ''" :ui="cardUi">
       <UForm novalidate :class="props.compact ? 'space-y-4' : 'space-y-5'" :state="state" :validate="validate" @submit="onSubmit">
-        <UFormField name="title" label="Job title" required><UInput v-model="state.title" name="title" placeholder="e.g. Replace kitchen faucet + check shut-off valves" class="w-full" /></UFormField>
+        <UFormField name="title" label="Job title" required>
+          <UInput v-model="state.title" name="title" placeholder="e.g. Replace kitchen faucet + check shut-off valves" class="w-full" />
+        </UFormField>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <UFormField name="category" label="Category" required><USelect id="category" v-model="state.category" class="w-full" :ui="{ placeholder: 'truncate text-muted' }" name="category" placeholder="Choose a category" :items="categoryOptions" value-key="value" /></UFormField>
-          <UFormField name="preferredTiming" label="Preferred timing"><USelect id="preferred-timing" v-model="state.preferredTiming" class="w-full" :ui="{ placeholder: 'truncate text-muted' }" name="preferredTiming" placeholder="Choose timing" :items="timingOptions" value-key="value" /></UFormField>
+          <UFormField name="category" label="Category" required>
+            <USelect id="category" v-model="state.category" class="w-full" :ui="{ placeholder: 'truncate text-muted' }" name="category" placeholder="Choose a category" :items="categoryOptions" value-key="value" />
+          </UFormField>
+          <UFormField name="specialization" label="Specialization" required :help="!state.category ? 'Choose a category first.' : undefined">
+            <USelect
+              id="specialization"
+              v-model="state.specialization"
+              class="w-full"
+              :ui="{ placeholder: 'truncate text-muted' }"
+              name="specialization"
+              placeholder="Choose a specialization"
+              :items="specializationOptions"
+              value-key="value"
+              :disabled="!state.category"
+            />
+          </UFormField>
         </div>
 
-        <UFormField name="description" label="What needs doing?" help="Include measurements, symptoms, materials, access needs, desired outcome." required><UTextarea v-model="state.description" name="description" class="w-full" :rows="props.compact ? 4 : 6" placeholder="Describe the work clearly so pros can quote accurately." /></UFormField>
-        <UFormField name="photos" label="Photos" hint="Optional" help="Add up to 5 images. Total size up to 5 MB. Clear photos help pros quote accurately.">
+        <UFormField name="preferredTiming" label="Preferred timing">
+          <USelect id="preferred-timing" v-model="state.preferredTiming" class="w-full" :ui="{ placeholder: 'truncate text-muted' }" name="preferredTiming" placeholder="Choose timing" :items="timingOptions" value-key="value" />
+        </UFormField>
+
+        <UFormField name="description" label="What needs doing?" help="Include measurements, symptoms, materials, access needs, desired outcome." required>
+          <UTextarea v-model="state.description" name="description" class="w-full" :rows="props.compact ? 4 : 6" placeholder="Describe the work clearly so pros can quote accurately." />
+        </UFormField>
+
+        <UFormField name="photos" label="Photos" hint="Optional" help="Add up to 5 images. Total size up to 5 MB per post. Clear photos help pros quote accurately.">
           <UInput type="file" name="photos" accept="image/*" multiple class="w-full" @change="onFilesChange" />
           <p v-if="selectedFiles.length" class="mt-2 text-xs text-muted">{{ selectedFiles.length }} file{{ selectedFiles.length === 1 ? '' : 's' }} selected: {{ selectedFiles.map((file) => file.name).join(', ') }}</p>
         </UFormField>
-        <UFormField name="location" label="Location" help="Share only what’s needed for local matching." required><UInput v-model="state.location" name="location" placeholder="City, ZIP, or address" icon="i-lucide-map-pin" class="w-full" /></UFormField>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2"><UFormField name="budgetMin" label="Minimum budget" hint="Optional"><UInput v-model="state.budgetMin" name="budgetMin" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 200" pattern="^\d+(\.\d{1,2})?$" class="w-full" /></UFormField><UFormField name="budgetMax" label="Maximum budget" hint="Optional"><UInput v-model="state.budgetMax" name="budgetMax" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 600" pattern="^\d+(\.\d{1,2})?$" class="w-full" /></UFormField></div>
+        <UFormField name="location" label="Location" help="Pick from available locations for accurate local matching." required>
+          <USelectMenu
+            v-model="state.location"
+            :items="locationOptions"
+            value-key="value"
+            label-key="label"
+            searchable
+            searchable-placeholder="Search locations..."
+            placeholder="Choose a location"
+            icon="i-lucide-map-pin"
+            class="w-full"
+          />
+        </UFormField>
 
-        <UCheckbox v-model="state.agreeToTerms" name="agreeToTerms" required><template #label>Agree to TheLocalPro’s <NuxtLink to="/terms" class="underline">Terms</NuxtLink> + community standards.</template></UCheckbox>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <UFormField name="budgetMin" label="Minimum budget" hint="Optional">
+            <UInput v-model="state.budgetMin" name="budgetMin" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 200" pattern="^\d+(\.\d{1,2})?$" class="w-full" />
+          </UFormField>
+          <UFormField name="budgetMax" label="Maximum budget" hint="Optional">
+            <UInput v-model="state.budgetMax" name="budgetMax" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 600" pattern="^\d+(\.\d{1,2})?$" class="w-full" />
+          </UFormField>
+        </div>
+
+        <UFormField name="agreeToTerms" required>
+          <UCheckbox v-model="state.agreeToTerms" name="agreeToTerms" required>
+            <template #label>Agree to TheLocalPro’s <NuxtLink to="/terms" class="underline">Terms</NuxtLink> + community standards.</template>
+          </UCheckbox>
+        </UFormField>
 
         <!-- Full page keeps the inline verification tools; the compact modal links out instead. -->
         <DashboardVerificationPanel v-if="!props.compact && loggedIn && !contactsVerified" :email-verified="verification.emailVerified" :phone-verified="verification.phoneVerified" :phone="verification.phone" @refreshed="refreshVerification" />

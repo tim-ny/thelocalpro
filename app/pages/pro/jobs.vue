@@ -1,80 +1,119 @@
 <script setup lang="ts">
+import type { DashboardJob } from '../../shared/types/dashboard'
+
 definePageMeta({ layout: 'dashboard', middleware: 'pro-onboarded' })
 useSeoMeta({ title: 'Jobs to quote', robots: 'noindex, follow' })
 
-const quoteOpen = ref(false)
-const quotingJob = ref<any>(null)
-const amount = ref<number | undefined>(undefined)
-const submitting = ref(false)
-const notice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
+const amounts = reactive<Record<number, number | undefined>>({})
+const submitting = reactive<Record<number, boolean>>({})
+const notices = reactive<Record<number, { color: 'success' | 'error'; title: string; description?: string } | null>>({})
 
-function openQuote(job: any) {
-  quotingJob.value = job
-  amount.value = undefined
-  notice.value = null
-  quoteOpen.value = true
+function budgetAmount(job: DashboardJob): number | null {
+  // Prefer max (customer's ceiling) then min; amount is in cents.
+  if (job.budgetMax !== null && job.budgetMax !== undefined) return job.budgetMax
+  if (job.budgetMin !== null && job.budgetMin !== undefined) return job.budgetMin
+  return null
 }
 
-async function submitQuote() {
-  if (!quotingJob.value?.id || !amount.value || amount.value <= 0) {
-    notice.value = { color: 'error', title: 'Enter a valid quote amount.' }
+function formatBudgetLabel(job: DashboardJob): string | null {
+  const amount = budgetAmount(job)
+  if (amount === null) return null
+  return `$${(amount / 100).toFixed(0)}`
+}
+
+async function sendQuote(jobId: number, amountDollars: number, accept = false) {
+  if (!amountDollars || amountDollars <= 0) {
+    notices[jobId] = { color: 'error', title: 'Enter a valid quote amount.' }
     return
   }
-  submitting.value = true
-  notice.value = null
+
+  submitting[jobId] = true
+  notices[jobId] = null
   try {
-    await $fetch('/api/pro/quotes', { method: 'POST', body: { jobId: quotingJob.value.id, amount: Math.round(amount.value * 100) } })
-    notice.value = { color: 'success', title: 'Quote sent successfully', description: 'The customer will be notified and can review your quote.' }
+    await $fetch('/api/pro/quotes', { method: 'POST', body: { jobId, amount: Math.round(amountDollars * 100), accept } })
+    notices[jobId] = accept
+      ? { color: 'success', title: 'Budget accepted. Deal closed.', description: 'This job moved to In progress.' }
+      : { color: 'success', title: 'Quote sent.', description: 'This job will move out of your quote list.' }
     await refreshNuxtData('pro-dashboard')
-    setTimeout(() => { quoteOpen.value = false }, 1200)
-  } catch (e: any) {
-    notice.value = { color: 'error', title: 'Could not send quote', description: e?.data?.statusMessage || e?.message || 'Please try again.' }
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    notices[jobId] = { color: 'error', title: 'Could not send quote', description: err?.data?.statusMessage || err?.message || 'Please try again.' }
   } finally {
-    submitting.value = false
+    submitting[jobId] = false
   }
+}
+
+async function submitQuote(job: DashboardJob) {
+  await sendQuote(job.id, amounts[job.id] ?? 0, false)
+}
+
+async function acceptBudget(job: DashboardJob) {
+  const amount = budgetAmount(job)
+  if (amount === null) return
+  amounts[job.id] = amount / 100
+  await sendQuote(job.id, amount / 100, true)
 }
 </script>
 
 <template>
   <DashboardProDashboardShell v-slot="{ eligibleJobs, pending }" active-tab="jobs">
-    <div class="space-y-4">
-      <DashboardJobList
-        title="Jobs to quote"
-        :jobs="eligibleJobs"
-        :pending="pending"
-        empty-description="When customers post jobs matching your category and service radius, they’ll appear here."
-        empty-icon="i-lucide-briefcase"
-        action-label="Update profile"
-        action-to="/pro/settings/business/profile"
-      />
-
-      <UCard v-if="eligibleJobs?.length" variant="subtle">
-        <p class="text-sm text-muted">Open a job and send a quote to the customer.</p>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <UButton v-for="job in eligibleJobs.slice(0, 5)" :key="job.id" size="xs" color="neutral" variant="outline" :label="`Quote: ${job.title.slice(0, 28)}`" @click="openQuote(job)" />
-        </div>
-      </UCard>
-    </div>
-
-    <UModal v-model:open="quoteOpen" title="Send a quote" description="Enter your quote amount for this job.">
-      <template #body>
-        <div class="space-y-4">
-          <div v-if="quotingJob" class="rounded-md border border-default p-3">
-            <p class="font-medium text-highlighted">{{ quotingJob.title }}</p>
-            <p class="mt-1 text-sm text-muted line-clamp-2">{{ quotingJob.description }}</p>
+    <DashboardJobList
+      title="Jobs to quote"
+      :jobs="eligibleJobs"
+      :pending="pending"
+      empty-description="When customers post jobs matching your category and service radius, they’ll appear here."
+      empty-icon="i-lucide-briefcase"
+      action-label="Update profile"
+      action-to="/pro/settings/business/profile"
+    >
+      <template #actions="{ job }">
+        <div class="space-y-2">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <UFormField :name="`amount-${job.id}`" label="Your quote (USD)" class="min-w-0 flex-1">
+              <UInput
+                v-model="amounts[job.id]"
+                type="number"
+                min="1"
+                step="1"
+                icon="i-lucide-badge-dollar-sign"
+                placeholder="Enter amount"
+                class="w-full"
+              />
+            </UFormField>
+            <UButton
+              label="Send quote"
+              icon="i-lucide-send"
+              class="sm:mb-0"
+              :loading="!!submitting[job.id]"
+              :disabled="!!submitting[job.id]"
+              @click="submitQuote(job)"
+            />
           </div>
-          <UFormField label="Quote amount (USD)" name="amount" required>
-            <UInput v-model="amount" type="number" min="1" step="1" icon="i-lucide-badge-dollar-sign" placeholder="250" class="w-full" />
-          </UFormField>
-          <UAlert v-if="notice" :color="notice.color" variant="subtle" :title="notice.title" :description="notice.description" />
+
+          <div v-if="formatBudgetLabel(job)" class="flex flex-wrap items-center gap-2">
+            <UButton
+              :label="`Accept budget & start (${formatBudgetLabel(job)})`"
+              icon="i-lucide-check-circle"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :loading="!!submitting[job.id]"
+              :disabled="!!submitting[job.id]"
+              @click="acceptBudget(job)"
+            />
+            <span class="text-xs text-muted">Accept the listed budget to close the deal and move this job to In progress.</span>
+          </div>
+
+          <UAlert
+            v-if="notices[job.id]"
+            :color="notices[job.id]?.color"
+            variant="subtle"
+            :title="notices[job.id]?.title"
+            :description="notices[job.id]?.description"
+          />
+          <p class="text-xs text-muted">Quote directly from this card. Once sent, this job leaves your “Jobs to quote” list.</p>
         </div>
       </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton label="Cancel" color="neutral" variant="ghost" @click="quoteOpen = false" />
-          <UButton label="Send quote" icon="i-lucide-send" :loading="submitting" @click="submitQuote" />
-        </div>
-      </template>
-    </UModal>
+    </DashboardJobList>
   </DashboardProDashboardShell>
 </template>
