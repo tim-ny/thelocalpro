@@ -16,6 +16,7 @@ const props = withDefaults(
     allowAcceptQuote?: boolean
     allowCancel?: boolean
     allowComplete?: boolean
+    allowReview?: boolean
     statusActionScope?: 'customer' | 'pro'
   }>(),
   {
@@ -29,6 +30,7 @@ const props = withDefaults(
     allowAcceptQuote: false,
     allowCancel: false,
     allowComplete: false,
+    allowReview: false,
     statusActionScope: 'customer',
   },
 )
@@ -37,6 +39,32 @@ const acceptingQuoteId = ref<number | null>(null)
 const acceptNotice = ref<{ quoteId: number; color: 'success' | 'error'; title: string } | null>(null)
 const actionBusyId = ref<number | null>(null)
 const actionNotice = ref<{ jobId: number; color: 'success' | 'error'; title: string } | null>(null)
+const reviewOpenJobId = ref<number | null>(null)
+const reviewRating = ref<number>(5)
+const reviewComment = ref('')
+const reviewBusy = ref(false)
+
+function openReview(jobId: number) {
+  reviewOpenJobId.value = jobId
+  reviewRating.value = 5
+  reviewComment.value = ''
+  actionNotice.value = null
+}
+
+async function submitReview(jobId: number) {
+  reviewBusy.value = true
+  actionNotice.value = null
+  try {
+    await $fetch('/api/reviews', { method: 'POST', body: { jobId, rating: reviewRating.value, comment: reviewComment.value } })
+    actionNotice.value = { jobId, color: 'success', title: 'Review submitted. Thank you!' }
+    reviewOpenJobId.value = null
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    actionNotice.value = { jobId, color: 'error', title: err?.data?.statusMessage || err?.message || 'Could not submit review.' }
+  } finally {
+    reviewBusy.value = false
+  }
+}
 
 async function refreshScope() {
   if (props.statusActionScope === 'pro') await refreshNuxtData('pro-dashboard')
@@ -404,7 +432,7 @@ function postedLabel(value: string): string {
               </li>
             </ul>
 
-            <div v-if="(props.allowCancel && ['active','quoted'].includes(job.status)) || (props.allowComplete && job.status === 'in_progress')" class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-4">
+            <div v-if="(props.allowCancel && ['active','quoted'].includes(job.status)) || (props.allowComplete && job.status === 'in_progress') || (props.allowReview && job.status === 'completed')" class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-4">
               <UButton
                 v-if="props.allowCancel && ['active','quoted'].includes(job.status)"
                 label="Cancel job"
@@ -425,7 +453,28 @@ function postedLabel(value: string): string {
                 :disabled="actionBusyId !== null"
                 @click="completeJob(job.id)"
               />
+              <UButton
+                v-if="props.allowReview && job.status === 'completed'"
+                label="Leave review"
+                size="xs"
+                color="primary"
+                variant="outline"
+                icon="i-lucide-star"
+                @click="openReview(job.id)"
+              />
               <NuxtLink to="/support" class="text-xs text-muted underline-offset-2 hover:underline">Report issue</NuxtLink>
+            </div>
+
+            <div v-if="props.allowReview && reviewOpenJobId === job.id" class="mt-3 space-y-3 rounded-lg border border-default bg-elevated/30 p-3">
+              <p class="text-sm font-medium text-highlighted">Rate this job</p>
+              <div class="flex flex-wrap gap-2">
+                <UButton v-for="n in 5" :key="n" :label="String(n)" size="xs" :color="reviewRating >= n ? 'primary' : 'neutral'" :variant="reviewRating >= n ? 'soft' : 'outline'" @click="reviewRating = n" />
+              </div>
+              <UTextarea v-model="reviewComment" :rows="3" placeholder="How did it go? (optional)" class="w-full" />
+              <div class="flex justify-end gap-2">
+                <UButton label="Cancel" size="xs" color="neutral" variant="ghost" @click="reviewOpenJobId = null" />
+                <UButton label="Submit review" size="xs" :loading="reviewBusy" @click="submitReview(job.id)" />
+              </div>
             </div>
 
             <UAlert

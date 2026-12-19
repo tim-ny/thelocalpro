@@ -60,6 +60,7 @@ function countFor(
         :jobs="filteredJobs(allJobs)"
         :pending="pending"
         allow-complete
+        allow-review
         status-action-scope="customer"
         :empty-description="
           selectedStatus === 'all'

@@ -383,6 +383,24 @@ export const messagesRelations = relations(messages, ({ one }) => ({
   recipient: one(users, { fields: [messages.recipientId], references: [users.id], relationName: 'recipient' }),
 }))
 
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: serial('id').primaryKey(),
+    jobId: integer('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }).unique(),
+    customerId: integer('customer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    proId: integer('pro_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    rating: integer('rating').notNull(),
+    comment: text('comment'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index('reviews_pro_id_created_at_index').on(table.proId, table.createdAt),
+    index('reviews_customer_id_created_at_index').on(table.customerId, table.createdAt),
+  ],
+)
+
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert
 export type Job = typeof jobs.$inferSelect
@@ -397,3 +415,5 @@ export type BusinessMember = typeof businessMembers.$inferSelect
 export type NewBusinessMember = typeof businessMembers.$inferInsert
 
 export type BusinessInvite = typeof businessInvites.$inferSelect
+export type Review = typeof reviews.$inferSelect
+export type NewReview = typeof reviews.$inferInsert
