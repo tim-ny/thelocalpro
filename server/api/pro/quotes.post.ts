@@ -4,6 +4,7 @@ import { useDb } from '../../db'
 import { jobs, messages, quotes } from '../../db/schema'
 import { requireBusinessSession } from '../../utils/business-access'
 import { createNotification } from '../../utils/notifications'
+import { publishInboxEvent } from '../../utils/inbox-ws'
 
 const schema = z.object({
   jobId: z.coerce.number().int().positive(),
@@ -41,12 +42,20 @@ export default defineEventHandler(async (event) => {
   const quoteMessage = parsed.data.accept
     ? `I can take this job for ${amountLabel}. I’ve accepted the listed budget — we can confirm details here.`
     : `Hi! I sent a quote for ${amountLabel} for “${job.title}”. Happy to discuss scope, timing, or price here.`
-  await db.insert(messages).values({
+  const [insertedMessage] = await db.insert(messages).values({
     jobId: job.id,
     senderId: userId,
     recipientId: job.userId,
     body: quoteMessage,
-  }).catch(() => null)
+  }).returning().catch(() => [null] as const)
+
+  if (insertedMessage) {
+    publishInboxEvent([job.userId, userId], {
+      type: 'inbox.message',
+      conversation: { jobId: job.id, proId: userId },
+      message: { ...insertedMessage, readAt: insertedMessage.readAt?.toISOString() ?? null, createdAt: insertedMessage.createdAt.toISOString() },
+    })
+  }
 
   await createNotification({
     userId: job.userId,

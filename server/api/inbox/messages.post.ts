@@ -7,6 +7,7 @@ import { clientIp, enforceRateLimit } from '../../utils/rate-limit'
 import { canAccessJobConversation } from '../../utils/inbox'
 import { asUserId } from '../../utils/verification'
 import { createNotification } from '../../utils/notifications'
+import { publishInboxEvent } from '../../utils/inbox-ws'
 
 const bodySchema = z.object({ jobId: z.coerce.number().int().positive(), proId: z.coerce.number().int().positive(), body: z.string().trim().min(1).max(5000) })
 
@@ -38,5 +39,12 @@ export default defineEventHandler(async (event): Promise<{ message: InboxMessage
     href: userId === job.userId ? '/pro/inbox' : '/inbox',
   }).catch(() => null)
 
-  return { message: { ...inserted, readAt: inserted.readAt?.toISOString() ?? null, createdAt: inserted.createdAt.toISOString() } }
+  const payload = { ...inserted, readAt: inserted.readAt?.toISOString() ?? null, createdAt: inserted.createdAt.toISOString() }
+  publishInboxEvent([recipientId, userId], {
+    type: 'inbox.message',
+    conversation: { jobId, proId },
+    message: payload,
+  })
+
+  return { message: payload }
 })

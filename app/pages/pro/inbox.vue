@@ -54,6 +54,32 @@ async function sendMessage() {
   } catch (e) { messagesError.value = e instanceof Error ? e.message : 'Couldn’t send message.' }
   finally { sending.value = false }
 }
+
+let ws: WebSocket | null = null
+function connectInboxWs() {
+  if (import.meta.server) return
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  ws = new WebSocket(`${proto}//${window.location.host}/ws/inbox`)
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(String(event.data))
+      if (data?.type !== 'inbox.message' || !data.message) return
+      const msg = data.message as InboxMessage
+      const conv = selectedConversation.value
+      if (conv && msg.jobId === conv.jobId) {
+        const belongs = msg.senderId === currentUserId.value || msg.recipientId === currentUserId.value
+        if (belongs && !threadItems.value.some(i => i.message.id === msg.id)) {
+          threadItems.value = [...threadItems.value, { kind: 'message', message: msg }]
+        }
+      }
+      refresh()
+    } catch { /* ignore */ }
+  }
+  ws.onclose = () => { ws = null; setTimeout(() => { if (!ws) connectInboxWs() }, 2000) }
+}
+
+onMounted(connectInboxWs)
+onBeforeUnmount(() => { ws?.close(); ws = null })
 </script>
 
 <template>
