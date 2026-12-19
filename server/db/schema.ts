@@ -418,6 +418,20 @@ export const notifications = pgTable(
   ],
 )
 
+export const savedPros = pgTable(
+  'saved_pros',
+  {
+    id: serial('id').primaryKey(),
+    customerId: integer('customer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    businessId: integer('business_id').notNull().references(() => businesses.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('saved_pros_customer_id_business_id_unique').on(table.customerId, table.businessId),
+    index('saved_pros_customer_id_created_at_index').on(table.customerId, table.createdAt),
+  ],
+)
+
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert
 export type Job = typeof jobs.$inferSelect
