@@ -60,21 +60,23 @@ onMounted(() => {
         color="neutral"
         variant="ghost"
         size="sm"
-        icon="i-lucide-bell"
+        square
         aria-label="Notifications"
         class="relative"
       >
-        <template v-if="unreadNotifs" #trailing>
-          <span class="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-inverted">
-            {{ unreadNotifs > 9 ? '9+' : unreadNotifs }}
-          </span>
-        </template>
+        <UIcon name="i-lucide-bell" class="size-5" />
+        <span
+          v-if="unreadNotifs"
+          class="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-inverted"
+        >
+          {{ unreadNotifs > 9 ? '9+' : unreadNotifs }}
+        </span>
       </UButton>
       <UButton
         v-if="loggedIn"
         to="/settings"
         icon="i-lucide-settings"
-        label="Settings"
+        aria-label="Settings"
         color="neutral"
         variant="ghost"
         size="sm"
