@@ -28,6 +28,8 @@ const requestFetch = useRequestFetch()
 const { data, status, error, refresh } = useAsyncData<ProDashboardResponse | null>('pro-dashboard', () => requestFetch('/api/pro/dashboard'), { lazy: true, default: () => useNuxtData<ProDashboardResponse>('pro-dashboard').data.value ?? null })
 const pending = computed(() => status.value === 'pending' && !data.value)
 const { user } = useUserSession()
+const { data: notifData, refresh: refreshNotifs } = await useFetch<{ unread: number }>('/api/notifications/unread-count', { key: 'pro-notifications-unread', default: () => ({ unread: 0 }) })
+const unreadNotifs = computed(() => notifData.value?.unread ?? 0)
 
 const business = computed(() => data.value?.business)
 const owner = computed(() => data.value?.owner)
@@ -82,8 +84,9 @@ async function goTab(value: string | number) {
             />
           </div>
           <p class="mt-0.5 truncate text-xs text-muted">{{ business?.category || 'Business' }}<span v-if="business?.location"> · {{ business.location }}</span></p>
-          <div v-if="businesses.length > 1" class="mt-2">
-            <UButton to="/pro/onboarding?new=1" label="Add business" icon="i-lucide-plus" size="xs" color="neutral" variant="outline" />
+          <div class="mt-2 flex items-center gap-2">
+            <UButton v-if="businesses.length > 1" to="/pro/onboarding?new=1" label="Add business" icon="i-lucide-plus" size="xs" color="neutral" variant="outline" />
+            <UButton to="/pro/notifications" color="neutral" variant="outline" size="xs" icon="i-lucide-bell" :label="unreadNotifs ? `Notifications (${unreadNotifs})` : 'Notifications'" @click="refreshNotifs()" />
           </div>
         </div>
         <div class="relative flex size-16 shrink-0 items-center justify-end overflow-hidden rounded-md sm:size-18">
@@ -112,6 +115,10 @@ async function goTab(value: string | number) {
         </li>
       </ul>
     </nav>
+
+    <div class="mb-3 flex justify-end lg:hidden">
+      <UButton to="/pro/notifications" color="neutral" variant="ghost" size="xs" icon="i-lucide-bell" :label="unreadNotifs ? `Notifications (${unreadNotifs})` : 'Notifications'" @click="refreshNotifs()" />
+    </div>
 
     <div class="min-h-72 pb-24 lg:pb-0">
       <slot :business="business" :owner="owner" :stats="stats" :pending="pending" :refresh="refresh" :eligible-jobs="eligibleJobs" :quoted-jobs="quotedJobs" :in-progress-jobs="inProgressJobs" :handled-jobs="handledJobs" :recent-messages="recentMessages" />

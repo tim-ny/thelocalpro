@@ -17,6 +17,8 @@ const tabs = [
 const requestFetch = useRequestFetch()
 const { data, pending, error, refresh } = await useAsyncData<DashboardResponse>('customer-dashboard', () => requestFetch('/api/dashboard'))
 const { user } = useUserSession()
+const { data: notifData, refresh: refreshNotifs } = await useFetch<{ unread: number }>('/api/notifications/unread-count', { key: 'notifications-unread', default: () => ({ unread: 0 }) })
+const unreadNotifs = computed(() => notifData.value?.unread ?? 0)
 
 const profile = computed(() => data.value?.profile)
 const firstName = computed(() => profile.value?.name?.trim().split(/\s+/)[0] || 'there')
@@ -40,7 +42,15 @@ async function goTab(value: string | number) {
     <!-- Compact customer details + profile picture with subtle right-side patterns. -->
     <UCard class="mb-3 hidden overflow-hidden shadow-sm md:block" variant="outline" :ui="{ body: 'p-3 sm:p-4' }">
       <div class="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div class="min-w-0"><p class="text-[11px] text-muted">Welcome back, {{ firstName }}</p><h1 class="mt-0.5 truncate text-lg font-semibold tracking-tight text-highlighted sm:text-xl">{{ displayName }}</h1><p class="mt-0.5 truncate text-xs text-muted">{{ profile?.email || user?.email }} · Member since {{ memberSince }}</p><UButton label="Post a job" icon="i-lucide-file-text" size="xs" class="mt-2" @click="openPostJobModal" /></div>
+        <div class="min-w-0">
+          <p class="text-[11px] text-muted">Welcome back, {{ firstName }}</p>
+          <h1 class="mt-0.5 truncate text-lg font-semibold tracking-tight text-highlighted sm:text-xl">{{ displayName }}</h1>
+          <p class="mt-0.5 truncate text-xs text-muted">{{ profile?.email || user?.email }} · Member since {{ memberSince }}</p>
+          <div class="mt-2 flex items-center gap-2">
+            <UButton label="Post a job" icon="i-lucide-file-text" size="xs" @click="openPostJobModal" />
+            <UButton to="/notifications" color="neutral" variant="outline" size="xs" icon="i-lucide-bell" :label="unreadNotifs ? `Notifications (${unreadNotifs})` : 'Notifications'" @click="refreshNotifs()" />
+          </div>
+        </div>
         <div class="relative flex size-16 shrink-0 items-center justify-end overflow-hidden rounded-md sm:size-18">
           <!-- Subtle dot + wave patterns; no external artwork. -->
           <svg aria-hidden="true" class="pointer-events-none absolute inset-0 size-full text-primary opacity-15" preserveAspectRatio="none">
@@ -66,6 +76,10 @@ async function goTab(value: string | number) {
 
     <!-- Mobile bottom navbar. -->
     <nav class="fixed inset-x-0 bottom-0 z-50 border-t border-default bg-default/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden" aria-label="Mobile dashboard primary navigation"><ul class="grid grid-cols-4"><li v-for="item in tabs.filter(item => item.value !== 'settings')" :key="item.value"><NuxtLink :to="item.to" class="flex w-full flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px] font-medium" :class="props.activeTab === item.value ? 'text-primary' : 'text-muted'" :aria-current="props.activeTab === item.value ? 'page' : undefined"><UIcon :name="item.icon" class="size-5" /><span>{{ item.value === 'active' ? 'Active' : item.value === 'quoted' ? 'Quoted' : item.value === 'in-progress' ? 'History' : 'Inbox' }}</span></NuxtLink></li></ul></nav>
+
+    <div class="mb-3 flex justify-end lg:hidden">
+      <UButton to="/notifications" color="neutral" variant="ghost" size="xs" icon="i-lucide-bell" :label="unreadNotifs ? `Notifications (${unreadNotifs})` : 'Notifications'" @click="refreshNotifs()" />
+    </div>
 
     <div class="min-h-72 pb-32 lg:pb-0"><slot :profile="profile" :stats="stats" :pending="pending" :refresh="refresh" :active-jobs="activeJobs" :quoted-jobs="quotedJobs" :in-progress-jobs="inProgressJobs" :all-jobs="allJobs" :recent-messages="recentMessages" /></div>
   </UContainer>
