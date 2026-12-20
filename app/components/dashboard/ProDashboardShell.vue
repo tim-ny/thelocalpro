@@ -86,7 +86,13 @@ async function goTab(value: string | number) {
           <p class="mt-0.5 truncate text-xs text-muted">{{ business?.category || 'Business' }}<span v-if="business?.location"> · {{ business.location }}</span></p>
           <div class="mt-2 flex items-center gap-2">
             <UButton v-if="businesses.length > 1" to="/pro/onboarding?new=1" label="Add business" icon="i-lucide-plus" size="xs" color="neutral" variant="outline" />
-            <UButton to="/pro/notifications" color="neutral" variant="outline" size="xs" icon="i-lucide-bell" :label="unreadNotifs ? `Notifications (${unreadNotifs})` : 'Notifications'" @click="refreshNotifs()" />
+            <UButton to="/pro/notifications" color="neutral" variant="outline" size="xs" class="relative" aria-label="Notifications" @click="refreshNotifs()">
+              <UIcon name="i-lucide-bell" class="size-4" />
+              <span class="ml-1">Notifications</span>
+              <span v-if="unreadNotifs" class="ml-1 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-inverted">
+                {{ unreadNotifs > 9 ? '9+' : unreadNotifs }}
+              </span>
+            </UButton>
           </div>
         </div>
         <div class="relative flex size-16 shrink-0 items-center justify-end overflow-hidden rounded-md sm:size-18">
@@ -115,10 +121,6 @@ async function goTab(value: string | number) {
         </li>
       </ul>
     </nav>
-
-    <div class="mb-3 flex justify-end lg:hidden">
-      <UButton to="/pro/notifications" color="neutral" variant="ghost" size="xs" icon="i-lucide-bell" :label="unreadNotifs ? `Notifications (${unreadNotifs})` : 'Notifications'" @click="refreshNotifs()" />
-    </div>
 
     <div class="min-h-72 pb-24 lg:pb-0">
       <slot :business="business" :owner="owner" :stats="stats" :pending="pending" :refresh="refresh" :eligible-jobs="eligibleJobs" :quoted-jobs="quotedJobs" :in-progress-jobs="inProgressJobs" :handled-jobs="handledJobs" :recent-messages="recentMessages" />
