@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
     serviceRadiusKm: businesses.serviceRadiusKm,
     serviceIds: businesses.serviceIds,
     userId: businesses.userId,
+    verificationStatus: businesses.verificationStatus,
     category: workCategories.name,
     categorySlug: workCategories.slug,
   }).from(businesses)

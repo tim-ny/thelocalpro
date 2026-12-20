@@ -3,7 +3,7 @@ const route = useRoute()
 const id = computed(() => String(route.params.id || ''))
 const { data, pending, error } = await useFetch(() => `/api/businesses/${id.value}`)
 
-type Biz = { id:number; name:string; description:string|null; location:string|null; logo:string|null; website:string|null; yearsExperience:number|null; serviceRadiusKm:number|null; category:string|null; avgRating:number|null; reviewCount:number; reviews:Array<{id:number; rating:number; comment:string|null; createdAt:string; customerName:string|null}> }
+type Biz = { id:number; name:string; description:string|null; location:string|null; logo:string|null; website:string|null; yearsExperience:number|null; serviceRadiusKm:number|null; category:string|null; verificationStatus?: string | null; avgRating:number|null; reviewCount:number; reviews:Array<{id:number; rating:number; comment:string|null; createdAt:string; customerName:string|null}> }
 const biz = computed(() => (data.value as { business?: Biz } | null)?.business)
 useSeoMeta({
   title: () => biz.value?.name ? `${biz.value.name} | LocalPro` : 'Pro profile | LocalPro',
@@ -42,7 +42,11 @@ function stars(n: number) { return '★'.repeat(Math.round(n)) + '☆'.repeat(5 
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-start gap-3">
               <div class="min-w-0">
-                <h1 class="text-2xl font-bold tracking-tight text-highlighted">{{ biz.name }}</h1>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h1 class="text-2xl font-bold tracking-tight text-highlighted">{{ biz.name }}</h1>
+                  <UBadge v-if="biz.verificationStatus === 'verified'" color="success" variant="subtle" size="xs">Verified</UBadge>
+                  <UBadge v-else-if="biz.verificationStatus === 'pending'" color="warning" variant="subtle" size="xs">Verification pending</UBadge>
+                </div>
                 <p class="mt-1 text-sm text-muted">{{ biz.category || 'Service provider' }}<span v-if="biz.location"> · {{ biz.location }}</span></p>
               </div>
               <div class="ml-auto flex items-center gap-2">

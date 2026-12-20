@@ -157,6 +157,8 @@ export const businesses = pgTable(
     ownerPhone: varchar('owner_phone', { length: 50 }).notNull(),
     licenseNumber: varchar('license_number', { length: 120 }),
     insuranceProvider: varchar('insurance_provider', { length: 180 }),
+    verificationStatus: varchar('verification_status', { length: 20 }).notNull().default('unverified'),
+    verificationNote: text('verification_note'),
     onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
     plan: spPlanEnum('plan').notNull().default('free'),
     promotedUntil: timestamp('promoted_until', { withTimezone: true }),
@@ -447,6 +449,24 @@ export const bookings = pgTable(
   },
   (table) => [
     index('bookings_job_id_created_at_index').on(table.jobId, table.createdAt),
+  ],
+)
+
+export const supportTickets = pgTable(
+  'support_tickets',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    jobId: integer('job_id').references(() => jobs.id, { onDelete: 'set null' }),
+    category: varchar('category', { length: 60 }).notNull().default('general'),
+    subject: varchar('subject', { length: 180 }).notNull(),
+    message: text('message').notNull(),
+    status: varchar('status', { length: 20 }).notNull().default('open'), // open | in_review | resolved | closed
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index('support_tickets_user_id_created_at_index').on(table.userId, table.createdAt),
   ],
 )
 

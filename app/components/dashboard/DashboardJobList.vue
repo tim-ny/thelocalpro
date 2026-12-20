@@ -462,7 +462,7 @@ function postedLabel(value: string): string {
                 icon="i-lucide-star"
                 @click="openReview(job.id)"
               />
-              <NuxtLink to="/support" class="text-xs text-muted underline-offset-2 hover:underline">Report issue</NuxtLink>
+              <NuxtLink :to="`/support?category=dispute&jobId=${job.id}&subject=${encodeURIComponent('Issue with job: ' + job.title)}`" class="text-xs text-muted underline-offset-2 hover:underline">Report issue</NuxtLink>
             </div>
 
             <div v-if="props.allowReview && reviewOpenJobId === job.id" class="mt-3 space-y-3 rounded-lg border border-default bg-elevated/30 p-3">
