@@ -1,4 +1,6 @@
 # TheLocalPro  
+
+> Build order note: **Payments are the last feature to build** (after all other core/platform features are stable). Do not implement in-app payments/escrow/transaction-fee flows until the final phase.
   
 ## Customer-Facing Features  
 * Post a job (description, photos/video, location, budget range)  
@@ -8,11 +10,11 @@
 * Compare quotes side-by-side  
 * In-app messaging with pros  
 * Booking/scheduling calendar  
-* Secure in-app payments (escrow/milestone)  
 * Leave reviews (text + video)  
 * Job tracking/status updates  
 * Saved/favorite pros  
 * Dispute resolution / support center  
+* Secure in-app payments (escrow/milestone) — **LAST (final phase)** 
   
 ## Pro-Facing Features  
 * Pro registration & onboarding (license/insurance upload, verification)  
@@ -20,8 +22,8 @@
 * Lead inbox with smart matching (filtered by relevance)  
 * Quote/proposal builder  
 * Calendar & job scheduling  
-* Invoicing & payment requests  
 * CRM (client list, notes, follow-ups)  
+* Invoicing & payment requests — **LAST (final phase, with payments)** 
 * Automated review request after job completion  
 * Analytics dashboard (leads, conversion, earnings)  
 * Subscription tiers (free vs Pro+ features)  
@@ -55,18 +57,18 @@
 ## Monetization Features  
 * Lead fee system (pay-per-lead for pros)  
 * Subscription tiers (Basic/Pro/Premium)  
-* Transaction fees on in-app payments  
 * Featured/boosted listings  
 * Advertising slots (optional, later phase)  
+* Transaction fees on in-app payments — **LAST (final phase, after payments)**  
   
 ## Infrastructure/Technical  
 * Notifications (email, SMS, push)  
 * Real-time chat  
-* Payment processing (Stripe Connect)  
 * File/video storage & CDN  
 * Search & filtering (Elasticsearch or Postgres full-text)  
 * Multi-location/service area support  
 * Mobile-responsive web + future native app consideration  
+* Payment processing (Stripe Connect) — **LAST (final phase)** 
   
 **Loyalty & Engagement Loops**  
 * Points/rewards program — earn points for jobs booked, reviews left, referrals  
