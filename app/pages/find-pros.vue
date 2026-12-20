@@ -184,7 +184,7 @@ function resetFilters() {
   onlyFast.value = false
 }
 
-const { data: realData } = await useFetch<{ businesses: Array<{ id: number; name: string; description: string | null; location: string | null; logo: string | null; category: string | null; categorySlug: string | null }> }>('/api/businesses')
+const { data: realData } = await useFetch<{ businesses: Array<{ id: number; name: string; description: string | null; location: string | null; logo: string | null; category: string | null; categorySlug: string | null; avgRating: number | null; reviewCount: number }> }>('/api/businesses')
 const realBusinesses = computed(() => realData.value?.businesses ?? [])
 const saving = ref<number | null>(null)
 async function savePro(businessId: number) {
@@ -213,7 +213,13 @@ async function savePro(businessId: number) {
             </div>
           </div>
           <p v-if="biz.description" class="mt-3 line-clamp-2 text-sm text-muted">{{ biz.description }}</p>
+          <p class="mt-2 text-xs text-muted">
+            <span v-if="biz.avgRating" class="font-medium text-highlighted">{{ Number(biz.avgRating).toFixed(1) }} ★</span>
+            <span v-if="biz.avgRating"> · </span>
+            {{ biz.reviewCount || 0 }} review{{ (biz.reviewCount || 0) === 1 ? '' : 's' }}
+          </p>
           <div class="mt-4 flex items-center gap-2">
+            <UButton :to="`/pros/${biz.id}`" size="xs" color="primary" variant="soft" label="View profile" />
             <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-heart" label="Save" :loading="saving === biz.id" @click="savePro(biz.id)" />
           </div>
         </UCard>
