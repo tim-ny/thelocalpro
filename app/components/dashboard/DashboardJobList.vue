@@ -485,6 +485,13 @@ function postedLabel(value: string): string {
               :title="actionNotice.title"
             />
 
+            <DashboardJobBookingPanel
+              v-if="job.status === 'in_progress'"
+              :job-id="job.id"
+              :role="props.statusActionScope"
+              :can-propose="props.statusActionScope === 'pro'"
+            />
+
             <div v-if="$slots.actions" class="mt-4 border-t border-default pt-4">
               <slot name="actions" :job="job" />
             </div>
