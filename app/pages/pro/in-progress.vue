@@ -6,6 +6,7 @@ useSeoMeta({ title: 'Jobs in progress', robots: 'noindex, follow' })
 <template>
   <DashboardProDashboardShell v-slot="{ inProgressJobs, handledJobs, pending }" active-tab="in-progress">
     <div class="space-y-8">
+      <DashboardUpcomingBookings role="pro" />
       <DashboardJobList
         title="Jobs in progress"
         :jobs="inProgressJobs"

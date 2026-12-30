@@ -43,6 +43,7 @@ function countFor(
 <template>
   <DashboardShell v-slot="{ allJobs, pending }" active-tab="in-progress">
     <div class="space-y-4">
+      <DashboardUpcomingBookings role="customer" />
       <div class="flex flex-wrap gap-2" aria-label="Filter jobs by status">
         <UButton
           v-for="option in statusOptions"
