@@ -3,7 +3,7 @@ const route = useRoute()
 const id = computed(() => String(route.params.id || ''))
 const { data, pending, error } = await useFetch(() => `/api/businesses/${id.value}`)
 
-type Biz = { id:number; name:string; description:string|null; location:string|null; logo:string|null; website:string|null; yearsExperience:number|null; serviceRadiusKm:number|null; category:string|null; verificationStatus?: string | null; licenseNumber?: string | null; insuranceProvider?: string | null; serviceNames?: string[]; completedJobs?: number; avgRating:number|null; reviewCount:number; reviews:Array<{id:number; rating:number; comment:string|null; createdAt:string; customerName:string|null}> }
+type Biz = { id:number; name:string; description:string|null; location:string|null; logo:string|null; website:string|null; yearsExperience:number|null; serviceRadiusKm:number|null; category:string|null; verificationStatus?: string | null; backgroundCheckStatus?: string | null; licenseNumber?: string | null; insuranceProvider?: string | null; serviceNames?: string[]; completedJobs?: number; avgRating:number|null; reviewCount:number; reviews:Array<{id:number; rating:number; comment:string|null; createdAt:string; customerName:string|null}> }
 const biz = computed(() => (data.value as { business?: Biz } | null)?.business)
 useSeoMeta({
   title: () => biz.value?.name ? `${biz.value.name} | LocalPro` : 'Pro profile | LocalPro',
@@ -67,6 +67,7 @@ function stars(n: number) { return '★'.repeat(Math.round(n)) + '☆'.repeat(5 
             <div class="mt-3 flex flex-wrap gap-2">
               <UBadge v-if="biz.licenseNumber" color="neutral" variant="subtle" size="xs" icon="i-lucide-badge-check">License on file</UBadge>
               <UBadge v-if="biz.insuranceProvider" color="neutral" variant="subtle" size="xs" icon="i-lucide-shield-check">Insurance on file</UBadge>
+              <UBadge v-if="biz.backgroundCheckStatus === 'passed'" color="success" variant="subtle" size="xs" icon="i-lucide-user-check">Background check passed</UBadge>
             </div>
 
             <p v-if="biz.description" class="mt-4 text-sm leading-relaxed text-muted">{{ biz.description }}</p>

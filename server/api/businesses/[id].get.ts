@@ -19,6 +19,7 @@ export default defineEventHandler(async (event) => {
     serviceIds: businesses.serviceIds,
     userId: businesses.userId,
     verificationStatus: businesses.verificationStatus,
+    backgroundCheckStatus: businesses.backgroundCheckStatus,
     licenseNumber: businesses.licenseNumber,
     insuranceProvider: businesses.insuranceProvider,
     category: workCategories.name,

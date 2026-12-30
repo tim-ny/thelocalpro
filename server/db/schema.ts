@@ -159,6 +159,7 @@ export const businesses = pgTable(
     insuranceProvider: varchar('insurance_provider', { length: 180 }),
     verificationStatus: varchar('verification_status', { length: 20 }).notNull().default('unverified'),
     verificationNote: text('verification_note'),
+    backgroundCheckStatus: varchar('background_check_status', { length: 20 }).notNull().default('not_started'),
     onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
     plan: spPlanEnum('plan').notNull().default('free'),
     promotedUntil: timestamp('promoted_until', { withTimezone: true }),

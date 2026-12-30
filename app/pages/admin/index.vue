@@ -4,6 +4,7 @@ useSeoMeta({ title: 'Admin', robots: 'noindex, nofollow' })
 
 const { data: verifs, refresh: refreshVerifs, error: verifError } = await useFetch('/api/admin/verifications')
 const { data: tickets, refresh: refreshTickets, error: ticketError } = await useFetch('/api/admin/support')
+const { data: kycData, refresh: refreshKyc } = await useFetch('/api/admin/kyc')
 const busy = ref<string | null>(null)
 
 async function setVerification(businessId: number, status: string) {
@@ -15,6 +16,12 @@ async function setVerification(businessId: number, status: string) {
 async function setTicket(id: number, status: string) {
   busy.value = `t-${id}`
   try { await $fetch('/api/admin/support', { method: 'POST', body: { id, status } }); await refreshTickets() }
+  finally { busy.value = null }
+}
+
+async function setKyc(userId: number, kycStatus: string) {
+  busy.value = `k-${userId}`
+  try { await $fetch('/api/admin/kyc', { method: 'POST', body: { userId, kycStatus } }); await refreshKyc() }
   finally { busy.value = null }
 }
 </script>
@@ -66,6 +73,24 @@ async function setTicket(id: number, status: string) {
             <UButton size="xs" color="neutral" variant="ghost" label="Close" :loading="busy===`t-${t.id}`" @click="setTicket(t.id,'closed')" />
           </div>
         </div>
+      </div>
+    </UCard>
+    <UCard variant="outline">
+      <template #header><h2 class="font-semibold text-highlighted">KYC (basic plumbing)</h2></template>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+          <thead><tr class="text-left text-muted"><th class="p-2">User</th><th class="p-2">Role</th><th class="p-2">KYC</th><th class="p-2">Actions</th></tr></thead>
+          <tbody>
+            <tr v-for="u in ((kycData as any)?.users || [])" :key="u.id" class="border-t border-default">
+              <td class="p-2">{{ u.name || u.email }}</td><td class="p-2">{{ u.role }}</td>
+              <td class="p-2"><UBadge size="xs" color="neutral" variant="subtle">{{ u.kycStatus }}</UBadge></td>
+              <td class="p-2 flex gap-2">
+                <UButton size="xs" color="success" variant="soft" label="Verify" :loading="busy===`k-${u.id}`" @click="setKyc(u.id,'verified')" />
+                <UButton size="xs" color="error" variant="soft" label="Reject" :loading="busy===`k-${u.id}`" @click="setKyc(u.id,'rejected')" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </UCard>
   </UContainer>
