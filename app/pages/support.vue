@@ -31,6 +31,12 @@ const submitting = ref(false)
 const notice = ref<{ color: 'success' | 'error'; title: string } | null>(null)
 
 const { data: ticketsData, refresh: refreshTickets } = await useFetch<{ tickets: Array<{ id: number; category: string; subject: string; status: string; createdAt: string; jobId: number | null }> }>('/api/support', { immediate: loggedIn.value, default: () => ({ tickets: [] }) })
+const closing = ref<number | null>(null)
+async function closeTicket(id: number) {
+  closing.value = id
+  try { await $fetch('/api/support/close', { method: 'POST', body: { id } }); await refreshTickets() }
+  finally { closing.value = null }
+}
 
 async function submit() {
   submitting.value = true
@@ -91,7 +97,10 @@ async function submit() {
               <UBadge size="xs" color="neutral" variant="subtle">{{ t.status }}</UBadge>
               <span class="ml-auto text-xs text-muted">{{ new Date(t.createdAt).toLocaleString() }}</span>
             </div>
-            <p class="mt-1 text-xs text-muted">{{ t.category }}<span v-if="t.jobId"> · Job #{{ t.jobId }}</span></p>
+            <div class="mt-1 flex items-center gap-2">
+              <p class="text-xs text-muted">{{ t.category }}<span v-if="t.jobId"> · Job #{{ t.jobId }}</span></p>
+              <UButton v-if="t.status !== 'closed' && t.status !== 'resolved'" size="xs" color="neutral" variant="ghost" label="Close" class="ml-auto" :loading="closing === t.id" @click="closeTicket(t.id)" />
+            </div>
           </li>
         </ul>
       </UCard>
