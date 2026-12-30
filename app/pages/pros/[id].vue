@@ -80,8 +80,9 @@ function stars(n: number) { return '★'.repeat(Math.round(n)) + '☆'.repeat(5 
               </div>
             </div>
 
-            <div v-if="biz.website" class="mt-4">
-              <UButton :to="biz.website" target="_blank" external color="neutral" variant="ghost" size="xs" icon="i-lucide-globe" label="Website" />
+            <div class="mt-4 flex flex-wrap gap-2">
+              <UButton v-if="biz.website" :to="biz.website" target="_blank" external color="neutral" variant="ghost" size="xs" icon="i-lucide-globe" label="Website" />
+              <UButton :to="`/support?category=safety&subject=${encodeURIComponent('Report business: ' + biz.name)}`" color="neutral" variant="ghost" size="xs" icon="i-lucide-flag" label="Report" />
             </div>
           </div>
         </div>
