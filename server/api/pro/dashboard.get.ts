@@ -74,7 +74,7 @@ export default defineEventHandler(async (event) => {
     inProgressJobs,
     handledJobs,
     recentMessages,
-    stats: { eligible: eligibleJobs.length, quoted: quotedJobs.length, inProgress: inProgressJobs.length, unreadMessages: Number(unreadRows[0]?.count ?? 0) },
+    stats: { eligible: eligibleJobs.length, quoted: quotedJobs.length, inProgress: inProgressJobs.length, unreadMessages: Number(unreadRows[0]?.count ?? 0), quotesSent: proQuotes.length, jobsWon: proQuotes.filter((q:any)=>q.status==='accepted').length, acceptedValue: proQuotes.filter((q:any)=>q.status==='accepted').reduce((sum:number,q:any)=>sum+(q.amount||0),0) },
     permissions: { isOwner: ctx.isOwner, canManageBusiness: ctx.canManageBusiness, canManageJobs: ctx.canManageJobs, canMessage: ctx.canMessage, canViewFinancials: ctx.canViewFinancials },
   }
 })

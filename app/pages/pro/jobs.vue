@@ -56,7 +56,18 @@ async function acceptBudget(job: DashboardJob) {
 </script>
 
 <template>
-  <DashboardProDashboardShell v-slot="{ eligibleJobs, pending }" active-tab="jobs">
+  <DashboardProDashboardShell v-slot="{ eligibleJobs, pending, stats }" active-tab="jobs">
+    <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <UCard v-for="item in [
+        { label: 'Leads', value: stats.eligible ?? 0 },
+        { label: 'Quotes sent', value: (stats as any).quotesSent ?? 0 },
+        { label: 'Jobs won', value: (stats as any).jobsWon ?? 0 },
+        { label: 'Accepted value', value: `$${(((stats as any).acceptedValue ?? 0) / 100).toFixed(0)}` },
+      ]" :key="item.label" variant="outline" :ui="{ body: 'p-3 sm:p-4' }">
+        <p class="text-xs text-muted">{{ item.label }}</p>
+        <p class="mt-1 text-lg font-semibold text-highlighted">{{ item.value }}</p>
+      </UCard>
+    </div>
     <DashboardJobList
       title="Jobs to quote"
       :jobs="eligibleJobs"
