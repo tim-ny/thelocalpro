@@ -62,6 +62,13 @@ const sending = ref(false)
 let loadSeq = 0
 
 const selectedConversation = computed(() => conversations.value.find(conversation => conversation.id === selectedId.value) ?? null)
+const conversationQuotes = ref<Array<{id:number; jobId:number; jobTitle:string; amount:number; status:'pending'|'accepted'|'declined'|'withdrawn'; createdAt:string}>>([])
+const quoteBusy = ref<number | null>(null)
+const counterAmount = ref('')
+const counterBusy = ref(false)
+const latestPendingQuote = computed(() => conversationQuotes.value.find(q => q.status === 'pending') ?? null)
+const acceptedQuote = computed(() => conversationQuotes.value.find(q => q.status === 'accepted') ?? null)
+
 
 function isMine(message: InboxMessage): boolean {
   if (isDemoInbox.value) return message.senderId !== selectedConversation.value?.proId
@@ -72,6 +79,13 @@ function formatDate(value: string): string { return new Intl.DateTimeFormat('en'
 function quoteLabel(status: InboxConversation['quoteStatus']): string { return { pending: 'Quoted', accepted: 'Quote accepted', declined: 'Quote declined', withdrawn: 'Quote withdrawn' }[status] }
 function bidStatusLabel(status: 'pending' | 'countered' | 'accepted' | 'declined'): string { return { pending: 'Pending response', countered: 'Countered', accepted: 'Accepted', declined: 'Declined' }[status] }
 function bidStatusColor(status: 'pending' | 'countered' | 'accepted' | 'declined'): 'primary' | 'warning' | 'success' | 'neutral' { return { pending: 'primary', countered: 'warning', accepted: 'success', declined: 'neutral' }[status] }
+
+function parseQuoteAmount(body: string): number | null {
+  const m = body.match(/\$([0-9][0-9,]*(?:\.[0-9]{2})?)/)
+  if (!m) return null
+  const n = Number(m[1].replace(/,/g, ''))
+  return Number.isFinite(n) ? Math.round(n * 100) : null
+}
 
 function buildThreadItems(list: InboxMessage[], conversation: InboxConversation): ThreadItem[] {
   const items: ThreadItem[] = []
@@ -84,7 +98,15 @@ function buildThreadItems(list: InboxMessage[], conversation: InboxConversation)
       items.push({ kind: 'job', id: `job-${message.jobId}-${message.id}`, label, meta })
       lastJobId = message.jobId
     }
-    items.push({ kind: 'message', message })
+    const isCounter = /^Counter offer:/i.test(message.body)
+    const isQuoteMsg = /sent a quote for|accepted the listed budget|I can take this job for/i.test(message.body)
+    const amount = (isCounter || isQuoteMsg) ? parseQuoteAmount(message.body) : null
+    if (amount && (isCounter || isQuoteMsg)) {
+      const from = message.senderId === conversation.proId ? 'pro' : 'customer'
+      items.push({ kind: 'bid', id: message.id, from, name: from === 'pro' ? conversation.proName : 'You', amount, note: message.body, createdAt: message.createdAt, status: isCounter ? 'pending' : 'pending' })
+    } else {
+      items.push({ kind: 'message', message })
+    }
   }
   return items
 }
@@ -100,19 +122,59 @@ async function openConversation(id: string, opts?: { silent?: boolean }) {
   if (isDemoInbox.value) {
     threadItems.value = (demoThreadsByConversation[id] ?? []).map(item => item.kind === 'message' ? { ...item, message: { ...item.message } } : { ...item })
     messages.value = []
+    conversationQuotes.value = []
     return
   }
 
   if (!opts?.silent) messagesPending.value = threadItems.value.length === 0 || selectedId.value !== id
   try {
-    const result = await $fetch<{ messages: InboxMessage[] }>('/api/inbox/messages', { query: { jobId: 0, proId: conversation.proId } })
+    const [result, quoteResult] = await Promise.all([
+      $fetch<{ messages: InboxMessage[] }>('/api/inbox/messages', { query: { jobId: 0, proId: conversation.proId } }),
+      $fetch<{ quotes: typeof conversationQuotes.value }>('/api/inbox/quotes', { query: { proId: conversation.proId } }).catch(() => ({ quotes: [] })),
+    ])
     if (seq !== loadSeq) return
     messages.value = result.messages
     threadItems.value = buildThreadItems(result.messages, conversation)
+    conversationQuotes.value = quoteResult.quotes || []
     await $fetch('/api/inbox/read', { method: 'POST', body: { jobId: 0, proId: conversation.proId } }).catch(() => null)
   }
   catch (e) { if (seq === loadSeq) messagesError.value = e instanceof Error ? e.message : 'Couldn’t load conversation.' }
   finally { if (seq === loadSeq) messagesPending.value = false }
+}
+
+async function acceptQuote(quoteId: number) {
+  quoteBusy.value = quoteId
+  messagesError.value = ''
+  try {
+    await $fetch('/api/quotes/accept', { method: 'POST', body: { quoteId } })
+    await openConversation(selectedId.value)
+    await refresh()
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    messagesError.value = err?.data?.statusMessage || err?.message || 'Could not accept quote.'
+  } finally {
+    quoteBusy.value = null
+  }
+}
+
+async function sendCounterOffer() {
+  const conversation = selectedConversation.value
+  const amount = Math.round(Number(counterAmount.value) * 100)
+  if (!conversation || !Number.isFinite(amount) || amount <= 0) return
+  counterBusy.value = true
+  messagesError.value = ''
+  try {
+    const body = `Counter offer: $${(amount / 100).toFixed(0)}. Can we do this price?`
+    await $fetch('/api/inbox/messages', { method: 'POST', body: { jobId: conversation.jobId, proId: conversation.proId, body } })
+    counterAmount.value = ''
+    await openConversation(conversation.id)
+    await refresh()
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    messagesError.value = err?.data?.statusMessage || err?.message || 'Could not send counter offer.'
+  } finally {
+    counterBusy.value = false
+  }
 }
 
 async function sendMessage() {
@@ -288,6 +350,28 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
 
             <p v-if="messagesPending && threadItems.length" class="text-xs text-muted">Updating conversation…</p>
             <UAlert v-if="messagesError" title="Message issue" :description="messagesError" color="error" variant="subtle" />
+          </div>
+
+          <div v-if="latestPendingQuote || acceptedQuote" class="border-t border-default p-3 bg-elevated/20">
+            <div v-if="acceptedQuote" class="rounded-lg border border-success/25 bg-success/5 p-3">
+              <p class="text-sm font-medium text-highlighted">Deal agreed</p>
+              <p class="mt-1 text-xs text-muted">Accepted quote: {{ formatMoney(acceptedQuote.amount) }} for “{{ acceptedQuote.jobTitle }}”.</p>
+            </div>
+            <div v-else-if="latestPendingQuote" class="space-y-3 rounded-lg border border-default bg-default p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p class="text-sm font-medium text-highlighted">Latest quote: {{ formatMoney(latestPendingQuote.amount) }}</p>
+                  <p class="text-xs text-muted">{{ latestPendingQuote.jobTitle }}</p>
+                </div>
+                <UButton size="xs" color="primary" label="Accept quote" :loading="quoteBusy === latestPendingQuote.id" @click="acceptQuote(latestPendingQuote.id)" />
+              </div>
+              <div class="flex items-end gap-2">
+                <UFormField label="Counter offer (USD)" class="flex-1">
+                  <UInput v-model="counterAmount" type="number" min="1" step="1" placeholder="e.g. 150" />
+                </UFormField>
+                <UButton size="sm" color="neutral" variant="outline" label="Send counter" :loading="counterBusy" :disabled="!counterAmount" @click="sendCounterOffer" />
+              </div>
+            </div>
           </div>
 
           <UForm class="border-t border-default p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pb-3" :state="{ body: draft }" @submit="sendMessage">
