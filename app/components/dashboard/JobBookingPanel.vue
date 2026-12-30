@@ -2,6 +2,23 @@
 const props = defineProps<{ jobId: number; role: 'customer' | 'pro'; canPropose: boolean }>()
 type Booking = { id: number; scheduledAt: string; note: string | null; status: 'proposed' | 'confirmed' | 'cancelled' }
 const { data, refresh, pending } = await useFetch<{ bookings: Booking[] }>(() => `/api/bookings?jobId=${props.jobId}`, { key: `bookings-${props.jobId}` })
+const { data: availData } = await useFetch<{ availability: Array<{dayOfWeek:number; startTime:string; endTime:string}> }>(() => `/api/bookings/availability?jobId=${props.jobId}`, { key: `booking-avail-${props.jobId}` })
+const suggestions = computed(() => {
+  const out: Array<{ label: string; value: string }> = []
+  const slots = availData.value?.availability || []
+  const now = new Date()
+  for (let i=0;i<14 && out.length<6;i++) {
+    const d = new Date(now); d.setDate(now.getDate()+i)
+    for (const slot of slots) {
+      if (slot.dayOfWeek !== d.getDay()) continue
+      const [hh,mm] = slot.startTime.split(':').map(Number)
+      const dt = new Date(d); dt.setHours(hh||9, mm||0, 0, 0)
+      if (dt <= now) continue
+      out.push({ label: dt.toLocaleString([], { weekday:'short', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }), value: dt.toISOString().slice(0,16) })
+    }
+  }
+  return out
+})
 const latest = computed(() => data.value?.bookings?.[0] ?? null)
 const open = ref(false)
 const when = ref('')
@@ -68,6 +85,9 @@ function fmt(v: string) { return new Intl.DateTimeFormat('en', { dateStyle: 'med
     </div>
 
     <div v-if="open && role==='pro'" class="mt-3 space-y-2">
+      <div v-if="suggestions.length" class="flex flex-wrap gap-2">
+        <UButton v-for="s in suggestions" :key="s.value" size="xs" color="neutral" variant="outline" :label="s.label" @click="when = s.value" />
+      </div>
       <UInput v-model="when" type="datetime-local" size="sm" />
       <UInput v-model="note" placeholder="Note (optional)" size="sm" />
       <UButton size="xs" label="Send proposal" :loading="busy" :disabled="!when" @click="propose" />
