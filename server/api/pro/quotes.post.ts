@@ -9,6 +9,7 @@ import { publishInboxEvent } from '../../utils/inbox-ws'
 const schema = z.object({
   jobId: z.coerce.number().int().positive(),
   amount: z.coerce.number().int().positive().max(100000000),
+  note: z.string().trim().max(2000).optional().default(''),
   // When true, SP accepts the job at this amount (deal closed) and work can start.
   accept: z.boolean().optional().default(false),
 })
@@ -26,7 +27,7 @@ export default defineEventHandler(async (event) => {
   if (existing[0]) throw createError({ statusCode: 409, statusMessage: 'You already quoted this job.' })
 
   const quoteStatus = parsed.data.accept ? 'accepted' : 'pending'
-  await db.insert(quotes).values({ jobId: job.id, proId: userId, amount: parsed.data.amount, status: quoteStatus })
+  await db.insert(quotes).values({ jobId: job.id, proId: userId, amount: parsed.data.amount, status: quoteStatus, proposalNote: parsed.data.note || null })
 
   if (parsed.data.accept) {
     // Deal closed: mark job in progress and decline other pending quotes.
@@ -39,9 +40,10 @@ export default defineEventHandler(async (event) => {
 
   // Create an inbox message so the quote opens as a DM conversation for bargaining.
   const amountLabel = `$${(parsed.data.amount / 100).toFixed(0)}`
+  const notePart = parsed.data.note ? `\n\nProposal: ${parsed.data.note}` : ''
   const quoteMessage = parsed.data.accept
-    ? `I can take this job for ${amountLabel}. I’ve accepted the listed budget — we can confirm details here.`
-    : `Hi! I sent a quote for ${amountLabel} for “${job.title}”. Happy to discuss scope, timing, or price here.`
+    ? `I can take this job for ${amountLabel}. I’ve accepted the listed budget — we can confirm details here.${notePart}`
+    : `Hi! I sent a quote for ${amountLabel} for “${job.title}”. Happy to discuss scope, timing, or price here.${notePart}`
   const [insertedMessage] = await db.insert(messages).values({
     jobId: job.id,
     senderId: userId,

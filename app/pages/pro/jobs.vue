@@ -5,6 +5,7 @@ definePageMeta({ layout: 'dashboard', middleware: 'pro-onboarded' })
 useSeoMeta({ title: 'Jobs to quote', robots: 'noindex, follow' })
 
 const amounts = reactive<Record<number, number | undefined>>({})
+const notes = reactive<Record<number, string>>({})
 const submitting = reactive<Record<number, boolean>>({})
 const notices = reactive<Record<number, { color: 'success' | 'error'; title: string; description?: string } | null>>({})
 
@@ -30,7 +31,7 @@ async function sendQuote(jobId: number, amountDollars: number, accept = false) {
   submitting[jobId] = true
   notices[jobId] = null
   try {
-    await $fetch('/api/pro/quotes', { method: 'POST', body: { jobId, amount: Math.round(amountDollars * 100), accept } })
+    await $fetch('/api/pro/quotes', { method: 'POST', body: { jobId, amount: Math.round(amountDollars * 100), accept, note: notes[jobId] || '' } })
     notices[jobId] = accept
       ? { color: 'success', title: 'Budget accepted. Deal closed.', description: 'This job moved to In progress.' }
       : { color: 'success', title: 'Quote sent.', description: 'This job will move out of your quote list.' }
@@ -100,6 +101,9 @@ async function acceptBudget(job: DashboardJob) {
               @click="submitQuote(job)"
             />
           </div>
+          <UFormField :name="`note-${job.id}`" label="Proposal note (optional)">
+            <UTextarea v-model="notes[job.id]" :rows="2" placeholder="Scope, timeline, what's included..." class="w-full" />
+          </UFormField>
 
           <div v-if="formatBudgetLabel(job)" class="flex flex-wrap items-center gap-2">
             <UButton
