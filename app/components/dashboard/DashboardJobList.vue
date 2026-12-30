@@ -43,6 +43,7 @@ const reviewOpenJobId = ref<number | null>(null)
 const reviewRating = ref<number>(5)
 const reviewComment = ref('')
 const reviewBusy = ref(false)
+const reviewedJobIds = ref<Set<number>>(new Set())
 const timelineJobId = ref<number | null>(null)
 const timeline = ref<Record<number, Array<{id:number; type:string; fromStatus:string|null; toStatus:string|null; note:string|null; createdAt:string; actorName:string|null}>>>({})
 const timelineLoading = ref<number | null>(null)
@@ -75,6 +76,7 @@ async function submitReview(jobId: number) {
   try {
     await $fetch('/api/reviews', { method: 'POST', body: { jobId, rating: reviewRating.value, comment: reviewComment.value } })
     actionNotice.value = { jobId, color: 'success', title: 'Review submitted. Thank you!' }
+    reviewedJobIds.value = new Set([...reviewedJobIds.value, jobId])
     reviewOpenJobId.value = null
   } catch (e: unknown) {
     const err = e as { data?: { statusMessage?: string }; message?: string }
@@ -472,7 +474,7 @@ function postedLabel(value: string): string {
                 @click="completeJob(job.id)"
               />
               <UButton
-                v-if="props.allowReview && job.status === 'completed'"
+                v-if="props.allowReview && job.status === 'completed' && !reviewedJobIds.has(job.id)"
                 label="Leave review"
                 size="xs"
                 color="primary"
@@ -480,6 +482,7 @@ function postedLabel(value: string): string {
                 icon="i-lucide-star"
                 @click="openReview(job.id)"
               />
+              <UBadge v-else-if="props.allowReview && job.status === 'completed' && reviewedJobIds.has(job.id)" color="success" variant="subtle" size="xs">Reviewed</UBadge>
               <UButton size="xs" color="neutral" variant="ghost" :label="timelineJobId === job.id ? 'Hide timeline' : 'Timeline'" icon="i-lucide-history" @click="toggleTimeline(job.id)" />
               <NuxtLink :to="`/support?category=dispute&jobId=${job.id}&subject=${encodeURIComponent('Issue with job: ' + job.title)}`" class="text-xs text-muted underline-offset-2 hover:underline">Report issue</NuxtLink>
             </div>

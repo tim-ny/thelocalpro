@@ -184,7 +184,9 @@ function resetFilters() {
   onlyFast.value = false
 }
 
-const { data: realData } = await useFetch<{ businesses: Array<{ id: number; name: string; description: string | null; location: string | null; logo: string | null; category: string | null; categorySlug: string | null; avgRating: number | null; reviewCount: number }> }>('/api/businesses')
+const { data: realData } = await useFetch<{ businesses: Array<{ id: number; name: string; description: string | null; location: string | null; logo: string | null; category: string | null; categorySlug: string | null; verificationStatus: string | null; avgRating: number | null; reviewCount: number; completedJobs: number }> }>('/api/businesses', {
+  query: computed(() => ({ q: query.value || undefined, category: category.value !== 'all' ? category.value : undefined })),
+})
 const realBusinesses = computed(() => realData.value?.businesses ?? [])
 const { data: savedData, refresh: refreshSaved } = await useFetch<{ ids: number[] }>('/api/saved/ids', { default: () => ({ ids: [] }) })
 const savedIds = computed(() => new Set(savedData.value?.ids ?? []))
@@ -205,9 +207,9 @@ async function savePro(businessId: number) {
     <UContainer v-if="realBusinesses.length" class="max-w-7xl py-8 sm:py-10">
       <div class="flex items-end justify-between gap-4">
         <div>
-          <p class="text-sm font-semibold text-primary">From your platform</p>
-          <h2 class="mt-1 text-2xl font-bold tracking-tight text-highlighted">Real businesses on LocalPro</h2>
-          <p class="mt-2 text-sm text-muted">Businesses that have onboarded can appear here.</p>
+          <p class="text-sm font-semibold text-primary">Live on LocalPro</p>
+          <h2 class="mt-1 text-2xl font-bold tracking-tight text-highlighted">Pros on LocalPro</h2>
+          <p class="mt-2 text-sm text-muted">Real onboarded businesses. Filter by category or search to narrow results.</p>
         </div>
       </div>
       <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -220,11 +222,12 @@ async function savePro(businessId: number) {
             </div>
           </div>
           <p v-if="biz.description" class="mt-3 line-clamp-2 text-sm text-muted">{{ biz.description }}</p>
-          <p class="mt-2 text-xs text-muted">
+          <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
             <span v-if="biz.avgRating" class="font-medium text-highlighted">{{ Number(biz.avgRating).toFixed(1) }} ★</span>
-            <span v-if="biz.avgRating"> · </span>
-            {{ biz.reviewCount || 0 }} review{{ (biz.reviewCount || 0) === 1 ? '' : 's' }}
-          </p>
+            <span>{{ biz.reviewCount || 0 }} review{{ (biz.reviewCount || 0) === 1 ? '' : 's' }}</span>
+            <span>· {{ biz.completedJobs || 0 }} completed</span>
+            <UBadge v-if="biz.verificationStatus === 'verified'" color="success" variant="subtle" size="xs">Verified</UBadge>
+          </div>
           <div class="mt-4 flex items-center gap-2">
             <UButton :to="`/pros/${biz.id}`" size="xs" color="primary" variant="soft" label="View profile" />
             <UButton size="xs" :color="savedIds.has(biz.id) ? 'primary' : 'neutral'" variant="outline" icon="i-lucide-heart" :label="savedIds.has(biz.id) ? 'Saved' : 'Save'" :loading="saving === biz.id" @click="savePro(biz.id)" />

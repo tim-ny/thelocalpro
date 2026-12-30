@@ -3,7 +3,7 @@ const route = useRoute()
 const id = computed(() => String(route.params.id || ''))
 const { data, pending, error } = await useFetch(() => `/api/businesses/${id.value}`)
 
-type Biz = { id:number; name:string; description:string|null; location:string|null; logo:string|null; website:string|null; yearsExperience:number|null; serviceRadiusKm:number|null; category:string|null; verificationStatus?: string | null; avgRating:number|null; reviewCount:number; reviews:Array<{id:number; rating:number; comment:string|null; createdAt:string; customerName:string|null}> }
+type Biz = { id:number; name:string; description:string|null; location:string|null; logo:string|null; website:string|null; yearsExperience:number|null; serviceRadiusKm:number|null; category:string|null; verificationStatus?: string | null; licenseNumber?: string | null; insuranceProvider?: string | null; serviceNames?: string[]; completedJobs?: number; avgRating:number|null; reviewCount:number; reviews:Array<{id:number; rating:number; comment:string|null; createdAt:string; customerName:string|null}> }
 const biz = computed(() => (data.value as { business?: Biz } | null)?.business)
 useSeoMeta({
   title: () => biz.value?.name ? `${biz.value.name} | LocalPro` : 'Pro profile | LocalPro',
@@ -59,12 +59,25 @@ function stars(n: number) { return '★'.repeat(Math.round(n)) + '☆'.repeat(5 
             <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
               <span v-if="biz.avgRating" class="font-medium text-highlighted">{{ Number(biz.avgRating).toFixed(1) }} <span class="text-amber-500">{{ stars(Number(biz.avgRating)) }}</span></span>
               <span class="text-muted">{{ biz.reviewCount || 0 }} review{{ (biz.reviewCount || 0) === 1 ? '' : 's' }}</span>
+              <span class="text-muted">{{ biz.completedJobs || 0 }} completed job{{ (biz.completedJobs || 0) === 1 ? '' : 's' }}</span>
               <span v-if="biz.yearsExperience" class="text-muted">{{ biz.yearsExperience }} yrs experience</span>
               <span v-if="biz.serviceRadiusKm" class="text-muted">Serves within {{ biz.serviceRadiusKm }} km</span>
             </div>
 
+            <div class="mt-3 flex flex-wrap gap-2">
+              <UBadge v-if="biz.licenseNumber" color="neutral" variant="subtle" size="xs" icon="i-lucide-badge-check">License on file</UBadge>
+              <UBadge v-if="biz.insuranceProvider" color="neutral" variant="subtle" size="xs" icon="i-lucide-shield-check">Insurance on file</UBadge>
+            </div>
+
             <p v-if="biz.description" class="mt-4 text-sm leading-relaxed text-muted">{{ biz.description }}</p>
             <p v-else class="mt-4 text-sm text-muted">This business hasn’t added a description yet.</p>
+
+            <div v-if="biz.serviceNames?.length" class="mt-4">
+              <p class="text-xs font-medium text-muted mb-2">Services</p>
+              <div class="flex flex-wrap gap-2">
+                <UBadge v-for="svc in biz.serviceNames" :key="svc" color="neutral" variant="outline" size="xs">{{ svc }}</UBadge>
+              </div>
+            </div>
 
             <div v-if="biz.website" class="mt-4">
               <UButton :to="biz.website" target="_blank" external color="neutral" variant="ghost" size="xs" icon="i-lucide-globe" label="Website" />
