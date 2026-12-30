@@ -29,6 +29,16 @@ async function respond(action: 'confirm' | 'cancel') {
   finally { busy.value = false }
 }
 
+async function cancelBooking() {
+  if (!latest.value) return
+  busy.value = true; msg.value = ''
+  try {
+    await $fetch('/api/bookings/cancel', { method: 'POST', body: { bookingId: latest.value.id } })
+    await refresh()
+  } catch (e: unknown) { const err = e as { data?: { statusMessage?: string } }; msg.value = err?.data?.statusMessage || 'Could not cancel booking.' }
+  finally { busy.value = false }
+}
+
 function fmt(v: string) { return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) }
 </script>
 
@@ -39,11 +49,17 @@ function fmt(v: string) { return new Intl.DateTimeFormat('en', { dateStyle: 'med
       <UButton v-if="role==='pro' && canPropose" size="xs" color="neutral" variant="outline" :label="open ? 'Close' : 'Propose time'" @click="open = !open" />
     </div>
     <p v-if="pending" class="mt-2 text-xs text-muted">Loading schedule…</p>
-    <p v-else-if="latest" class="mt-2 text-sm text-muted">
-      <span class="font-medium text-highlighted">{{ fmt(latest.scheduledAt) }}</span>
-      <UBadge class="ml-2" size="xs" :color="latest.status === 'confirmed' ? 'success' : latest.status === 'cancelled' ? 'neutral' : 'warning'" variant="subtle">{{ latest.status }}</UBadge>
-      <span v-if="latest.note" class="block mt-1 text-xs text-muted">{{ latest.note }}</span>
-    </p>
+    <div v-else-if="latest" class="mt-2">
+      <p class="text-sm text-muted">
+        <span class="font-medium text-highlighted">{{ fmt(latest.scheduledAt) }}</span>
+        <UBadge class="ml-2" size="xs" :color="latest.status === 'confirmed' ? 'success' : latest.status === 'cancelled' ? 'neutral' : 'warning'" variant="subtle">{{ latest.status }}</UBadge>
+      </p>
+      <p v-if="latest.note" class="mt-1 text-xs text-muted">{{ latest.note }}</p>
+      <div v-if="latest.status !== 'cancelled'" class="mt-2 flex gap-2">
+        <UButton v-if="role === 'pro'" size="xs" color="neutral" variant="ghost" label="Cancel booking" :loading="busy" @click="cancelBooking" />
+        <UButton v-if="role === 'customer' && latest.status === 'confirmed'" size="xs" color="neutral" variant="ghost" label="Cancel booking" :loading="busy" @click="cancelBooking" />
+      </div>
+    </div>
     <p v-else class="mt-2 text-xs text-muted">No schedule proposed yet.</p>
 
     <div v-if="role==='customer' && latest?.status === 'proposed'" class="mt-2 flex gap-2">
