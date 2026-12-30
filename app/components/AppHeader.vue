@@ -3,12 +3,19 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 
 const { loggedIn, user } = useUserSession()
 const notificationsTo = computed(() => user.value?.role === 'business' ? '/pro/notifications' : '/notifications')
-const { data: notifData } = await useFetch<{ unread: number }>('/api/notifications/unread-count', {
+const { data: notifData, refresh: refreshNotifs } = await useFetch<{ unread: number }>('/api/notifications/unread-count', {
   immediate: loggedIn.value,
   watch: [loggedIn],
   default: () => ({ unread: 0 }),
 })
 const unreadNotifs = computed(() => notifData.value?.unread ?? 0)
+
+onMounted(() => {
+  const tick = () => { if (loggedIn.value) refreshNotifs().catch(() => null) }
+  const id = window.setInterval(tick, 30000)
+  window.addEventListener('focus', tick)
+  onUnmounted(() => { window.clearInterval(id); window.removeEventListener('focus', tick) })
+})
 
 const navItems: NavigationMenuItem[] = [
   { label: 'Find Pros', to: '/find-pros' },

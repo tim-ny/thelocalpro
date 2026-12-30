@@ -8,6 +8,8 @@ const { data, pending, refresh } = await useFetch<{ notifications: NotificationI
 async function markRead(id?: number) {
   await $fetch('/api/notifications/read', { method: 'POST', body: { id } })
   await refresh()
+  await refreshNuxtData('notifications-unread')
+  await refreshNuxtData('pro-notifications-unread')
 }
 </script>
 
