@@ -186,10 +186,17 @@ function resetFilters() {
 
 const { data: realData } = await useFetch<{ businesses: Array<{ id: number; name: string; description: string | null; location: string | null; logo: string | null; category: string | null; categorySlug: string | null; avgRating: number | null; reviewCount: number }> }>('/api/businesses')
 const realBusinesses = computed(() => realData.value?.businesses ?? [])
+const { data: savedData, refresh: refreshSaved } = await useFetch<{ ids: number[] }>('/api/saved/ids', { default: () => ({ ids: [] }) })
+const savedIds = computed(() => new Set(savedData.value?.ids ?? []))
 const saving = ref<number | null>(null)
 async function savePro(businessId: number) {
   saving.value = businessId
-  try { await $fetch('/api/saved/toggle', { method: 'POST', body: { businessId } }) } finally { saving.value = null }
+  try {
+    await $fetch('/api/saved/toggle', { method: 'POST', body: { businessId } })
+    await refreshSaved()
+  } catch {
+    await navigateTo('/login?redirect=/find-pros')
+  } finally { saving.value = null }
 }
 </script>
 
@@ -220,7 +227,7 @@ async function savePro(businessId: number) {
           </p>
           <div class="mt-4 flex items-center gap-2">
             <UButton :to="`/pros/${biz.id}`" size="xs" color="primary" variant="soft" label="View profile" />
-            <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-heart" label="Save" :loading="saving === biz.id" @click="savePro(biz.id)" />
+            <UButton size="xs" :color="savedIds.has(biz.id) ? 'primary' : 'neutral'" variant="outline" icon="i-lucide-heart" :label="savedIds.has(biz.id) ? 'Saved' : 'Save'" :loading="saving === biz.id" @click="savePro(biz.id)" />
           </div>
         </UCard>
       </div>

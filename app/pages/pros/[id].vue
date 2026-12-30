@@ -11,13 +11,14 @@ useSeoMeta({
 })
 
 const saving = ref(false)
-const saved = ref<boolean | null>(null)
+const { data: savedData, refresh: refreshSaved } = await useFetch<{ ids: number[] }>('/api/saved/ids', { default: () => ({ ids: [] }) })
+const saved = computed(() => biz.value?.id ? (savedData.value?.ids ?? []).includes(biz.value.id) : false)
 async function toggleSave() {
   if (!biz.value?.id) return
   saving.value = true
   try {
-    const res = await $fetch<{ saved: boolean }>('/api/saved/toggle', { method: 'POST', body: { businessId: biz.value.id } })
-    saved.value = res.saved
+    await $fetch<{ saved: boolean }>('/api/saved/toggle', { method: 'POST', body: { businessId: biz.value.id } })
+    await refreshSaved()
   } catch {
     await navigateTo('/login?redirect=' + encodeURIComponent(route.fullPath))
   } finally {
@@ -50,7 +51,8 @@ function stars(n: number) { return '★'.repeat(Math.round(n)) + '☆'.repeat(5 
                 <p class="mt-1 text-sm text-muted">{{ biz.category || 'Service provider' }}<span v-if="biz.location"> · {{ biz.location }}</span></p>
               </div>
               <div class="ml-auto flex items-center gap-2">
-                <UButton :label="saved ? 'Saved' : 'Save pro'" :icon="saved ? 'i-lucide-heart' : 'i-lucide-heart'" :color="saved ? 'primary' : 'neutral'" variant="outline" size="sm" :loading="saving" @click="toggleSave" />
+                <UButton :label="saved ? 'Saved' : 'Save pro'" icon="i-lucide-heart" :color="saved ? 'primary' : 'neutral'" :variant="saved ? 'soft' : 'outline'" size="sm" :loading="saving" @click="toggleSave" />
+                <UButton to="/post-job" label="Post a job" color="primary" size="sm" />
               </div>
             </div>
 
