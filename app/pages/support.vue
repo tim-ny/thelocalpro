@@ -32,10 +32,34 @@ const notice = ref<{ color: 'success' | 'error'; title: string } | null>(null)
 
 const { data: ticketsData, refresh: refreshTickets } = await useFetch<{ tickets: Array<{ id: number; category: string; subject: string; status: string; createdAt: string; jobId: number | null }> }>('/api/support', { immediate: loggedIn.value, default: () => ({ tickets: [] }) })
 const closing = ref<number | null>(null)
+const openTicketId = ref<number | null>(null)
+const ticketMessages = ref<Array<{id:number; senderRole:string; body:string; createdAt:string}>>([])
+const ticketReply = ref('')
+const threadBusy = ref(false)
+
 async function closeTicket(id: number) {
   closing.value = id
   try { await $fetch('/api/support/close', { method: 'POST', body: { id } }); await refreshTickets() }
   finally { closing.value = null }
+}
+
+async function openTicket(id: number) {
+  openTicketId.value = openTicketId.value === id ? null : id
+  ticketMessages.value = []
+  if (!openTicketId.value) return
+  const res = await $fetch<{ messages: typeof ticketMessages.value }>('/api/support/messages', { query: { ticketId: id } })
+  ticketMessages.value = res.messages
+}
+
+async function sendTicketReply() {
+  if (!openTicketId.value || !ticketReply.value.trim()) return
+  threadBusy.value = true
+  try {
+    await $fetch('/api/support/messages', { method: 'POST', body: { ticketId: openTicketId.value, body: ticketReply.value } })
+    ticketReply.value = ''
+    const res = await $fetch<{ messages: typeof ticketMessages.value }>('/api/support/messages', { query: { ticketId: openTicketId.value } })
+    ticketMessages.value = res.messages
+  } finally { threadBusy.value = false }
 }
 
 async function submit() {
@@ -99,7 +123,21 @@ async function submit() {
             </div>
             <div class="mt-1 flex items-center gap-2">
               <p class="text-xs text-muted">{{ t.category }}<span v-if="t.jobId"> · Job #{{ t.jobId }}</span></p>
-              <UButton v-if="t.status !== 'closed' && t.status !== 'resolved'" size="xs" color="neutral" variant="ghost" label="Close" class="ml-auto" :loading="closing === t.id" @click="closeTicket(t.id)" />
+              <div class="ml-auto flex gap-2">
+                <UButton size="xs" color="neutral" variant="ghost" :label="openTicketId === t.id ? 'Hide thread' : 'View thread'" @click="openTicket(t.id)" />
+                <UButton v-if="t.status !== 'closed' && t.status !== 'resolved'" size="xs" color="neutral" variant="ghost" label="Close" :loading="closing === t.id" @click="closeTicket(t.id)" />
+              </div>
+            </div>
+            <div v-if="openTicketId === t.id" class="mt-3 rounded-lg border border-default bg-elevated/20 p-3 space-y-3">
+              <div v-if="!ticketMessages.length" class="text-xs text-muted">No messages yet.</div>
+              <div v-for="m in ticketMessages" :key="m.id" class="text-sm">
+                <p class="text-xs text-muted">{{ m.senderRole }} · {{ new Date(m.createdAt).toLocaleString() }}</p>
+                <p class="whitespace-pre-wrap text-highlighted">{{ m.body }}</p>
+              </div>
+              <div class="flex gap-2">
+                <UInput v-model="ticketReply" placeholder="Add a message..." class="flex-1" />
+                <UButton size="sm" label="Send" :loading="threadBusy" :disabled="!ticketReply.trim()" @click="sendTicketReply" />
+              </div>
             </div>
           </li>
         </ul>
