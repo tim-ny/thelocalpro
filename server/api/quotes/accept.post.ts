@@ -41,6 +41,9 @@ export default defineEventHandler(async (event) => {
   await db.update(quotes).set({ status: 'declined' }).where(and(eq(quotes.jobId, row.jobId), ne(quotes.id, row.quoteId), eq(quotes.status, 'pending')))
   await db.update(jobs).set({ status: 'in_progress' }).where(eq(jobs.id, row.jobId))
 
+  const { recordJobEvent } = await import('../../utils/job-events')
+  await recordJobEvent({ jobId: row.jobId, actorUserId: userId, type: 'quote_accepted', fromStatus: row.jobStatus, toStatus: 'in_progress', note: 'Customer accepted quote' })
+
   await createNotification({
     userId: row.proId,
     type: 'quote_accepted',

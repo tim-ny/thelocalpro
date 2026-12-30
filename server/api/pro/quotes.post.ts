@@ -57,6 +57,16 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const { recordJobEvent } = await import('../../utils/job-events')
+  await recordJobEvent({
+    jobId: job.id,
+    actorUserId: userId,
+    type: parsed.data.accept ? 'quote_accepted_by_pro' : 'quote_sent',
+    fromStatus: job.status,
+    toStatus: parsed.data.accept ? 'in_progress' : (job.status === 'active' ? 'quoted' : job.status),
+    note: parsed.data.accept ? `Pro accepted budget ($${(parsed.data.amount/100).toFixed(0)})` : `Quote sent ($${(parsed.data.amount/100).toFixed(0)})`,
+  })
+
   await createNotification({
     userId: job.userId,
     type: parsed.data.accept ? 'quote_accepted_by_pro' : 'quote_received',

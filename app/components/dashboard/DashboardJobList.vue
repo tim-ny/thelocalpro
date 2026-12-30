@@ -43,6 +43,24 @@ const reviewOpenJobId = ref<number | null>(null)
 const reviewRating = ref<number>(5)
 const reviewComment = ref('')
 const reviewBusy = ref(false)
+const timelineJobId = ref<number | null>(null)
+const timeline = ref<Record<number, Array<{id:number; type:string; fromStatus:string|null; toStatus:string|null; note:string|null; createdAt:string; actorName:string|null}>>>({})
+const timelineLoading = ref<number | null>(null)
+
+async function toggleTimeline(jobId: number) {
+  if (timelineJobId.value === jobId) { timelineJobId.value = null; return }
+  timelineJobId.value = jobId
+  if (timeline.value[jobId]) return
+  timelineLoading.value = jobId
+  try {
+    const res = await $fetch<{ events: any[] }>(`/api/jobs/events?jobId=${jobId}`)
+    timeline.value = { ...timeline.value, [jobId]: res.events as any }
+  } catch {
+    timeline.value = { ...timeline.value, [jobId]: [] }
+  } finally {
+    timelineLoading.value = null
+  }
+}
 
 function openReview(jobId: number) {
   reviewOpenJobId.value = jobId
@@ -462,6 +480,7 @@ function postedLabel(value: string): string {
                 icon="i-lucide-star"
                 @click="openReview(job.id)"
               />
+              <UButton size="xs" color="neutral" variant="ghost" :label="timelineJobId === job.id ? 'Hide timeline' : 'Timeline'" icon="i-lucide-history" @click="toggleTimeline(job.id)" />
               <NuxtLink :to="`/support?category=dispute&jobId=${job.id}&subject=${encodeURIComponent('Issue with job: ' + job.title)}`" class="text-xs text-muted underline-offset-2 hover:underline">Report issue</NuxtLink>
             </div>
 
@@ -484,6 +503,21 @@ function postedLabel(value: string): string {
               variant="subtle"
               :title="actionNotice.title"
             />
+
+            <div v-if="timelineJobId === job.id" class="mt-3 rounded-lg border border-default bg-elevated/20 p-3">
+              <p class="text-xs font-medium text-highlighted">Job timeline</p>
+              <p v-if="timelineLoading === job.id" class="mt-2 text-xs text-muted">Loading timeline…</p>
+              <ul v-else-if="(timeline[job.id] || []).length" class="mt-2 space-y-2">
+                <li v-for="ev in (timeline[job.id] || [])" :key="ev.id" class="flex gap-2 text-xs">
+                  <span class="mt-1 size-1.5 shrink-0 rounded-full bg-primary/70" />
+                  <div class="min-w-0">
+                    <p class="text-highlighted">{{ ev.note || ev.type }}<span v-if="ev.toStatus" class="text-muted"> → {{ ev.toStatus }}</span></p>
+                    <p class="text-muted">{{ new Date(ev.createdAt).toLocaleString() }}<span v-if="ev.actorName"> · {{ ev.actorName }}</span></p>
+                  </div>
+                </li>
+              </ul>
+              <p v-else class="mt-2 text-xs text-muted">No timeline events yet for this job.</p>
+            </div>
 
             <DashboardJobBookingPanel
               v-if="job.status === 'in_progress'"

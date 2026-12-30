@@ -470,6 +470,23 @@ export const supportTickets = pgTable(
   ],
 )
 
+export const jobEvents = pgTable(
+  'job_events',
+  {
+    id: serial('id').primaryKey(),
+    jobId: integer('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+    actorUserId: integer('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    type: varchar('type', { length: 60 }).notNull(),
+    fromStatus: varchar('from_status', { length: 20 }),
+    toStatus: varchar('to_status', { length: 20 }),
+    note: text('note'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('job_events_job_id_created_at_index').on(table.jobId, table.createdAt),
+  ],
+)
+
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert
 export type Job = typeof jobs.$inferSelect

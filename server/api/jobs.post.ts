@@ -93,6 +93,9 @@ export default defineEventHandler(async (event) => {
     }
   })
 
+  const { recordJobEvent } = await import('../utils/job-events')
+  await recordJobEvent({ jobId: inserted.id, actorUserId: userId, type: 'job_posted', toStatus: 'active', note: 'Job posted' })
+
   return {
     success: true,
     job: {

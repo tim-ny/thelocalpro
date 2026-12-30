@@ -29,5 +29,7 @@ export default defineEventHandler(async (event) => {
 
   await createNotification({ userId: row.customerId, type: 'job_completed', title: 'Job marked completed', body: `“${row.jobTitle}” was marked completed by the pro.`, href: '/in-progress-jobs' }).catch(() => null)
 
+  const { recordJobEvent } = await import('../../../utils/job-events')
+  await recordJobEvent({ jobId: row.jobId, actorUserId: userId, type: 'job_completed', fromStatus: row.jobStatus, toStatus: 'completed', note: 'Job marked completed by pro' })
   return { ok: true }
 })

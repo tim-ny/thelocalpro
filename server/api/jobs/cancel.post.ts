@@ -26,5 +26,7 @@ export default defineEventHandler(async (event) => {
     await createNotification({ userId: q.proId, type: 'job_cancelled', title: 'Job cancelled', body: `“${job.title}” was cancelled by the customer.`, href: '/pro/in-progress' }).catch(() => null)
   }
 
+  const { recordJobEvent } = await import('../../utils/job-events')
+  await recordJobEvent({ jobId: job.id, actorUserId: userId, type: "job_cancelled", fromStatus: job.status, toStatus: "cancelled", note: 'Job cancelled by customer' })
   return { ok: true }
 })
