@@ -6,8 +6,8 @@ import { workCategories, workServices } from '../../../db/schema'
 export default defineEventHandler(async (event) => {
   await requireAdminSession(event)
   const db = useDb()
-  const categories = await db.select().from(workCategories).orderBy(asc(workCategories.sortOrder), asc(workCategories.name))
-  const services = await db.select().from(workServices).orderBy(asc(workServices.sortOrder), asc(workServices.name))
+  const categories = await db.select().from(workCategories).orderBy(asc(workCategories.name))
+  const services = await db.select().from(workServices).orderBy(asc(workServices.name))
   return {
     categories: categories.map(c => ({
       ...c,

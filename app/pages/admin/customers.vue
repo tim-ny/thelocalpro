@@ -3,7 +3,7 @@ definePageMeta({ layout: 'admin', middleware: 'admin-auth' })
 useSeoMeta({ title: 'Admin - Customers', robots: 'noindex, nofollow' })
 
 const q = ref('')
-const { data, pending, refresh } = await useFetch('/api/admin/users', { query: computed(() => ({ role: 'customer', q: q.value || undefined })) })
+const { data, pending, refresh } = await useFetch('/api/admin/users', { key: 'admin-customers', query: computed(() => ({ role: 'customer', q: q.value || undefined })) })
 const rows = computed(() => ((data.value as any)?.users || []) as any[])
 const notice = ref('')
 const busy = ref<number | null>(null)

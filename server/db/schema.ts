@@ -90,6 +90,7 @@ export const locations = pgTable(
     latitude: text('latitude').notNull(),
     longitude: text('longitude').notNull(),
     postcode: varchar('postcode', { length: 20 }),
+    isDisabled: boolean('is_disabled').notNull().default(false),
     createdAt: createdAt(),
   },
   (table) => [
@@ -109,6 +110,7 @@ export const workCategories = pgTable(
     slug: varchar('slug', { length: 120 }).notNull().unique(),
     description: text('description'),
     isActive: boolean('is_active').notNull().default(true),
+    isDisabled: boolean('is_disabled').notNull().default(false),
     createdAt: createdAt(),
   },
   (table) => [
@@ -126,6 +128,7 @@ export const workServices = pgTable(
     slug: varchar('slug', { length: 160 }).notNull(),
     description: text('description'),
     isActive: boolean('is_active').notNull().default(true),
+    isDisabled: boolean('is_disabled').notNull().default(false),
     createdAt: createdAt(),
   },
   (table) => [
