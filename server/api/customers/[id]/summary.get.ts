@@ -1,6 +1,6 @@
 import { desc, eq, sql } from 'drizzle-orm'
-import { useDb } from '../../db'
-import { customerReviews, jobs, users } from '../../db/schema'
+import { useDb } from '../../../db'
+import { customerReviews, jobs, users } from '../../../db/schema'
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
