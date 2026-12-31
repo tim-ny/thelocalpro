@@ -520,6 +520,21 @@ export const proAvailability = pgTable(
   ],
 )
 
+export const proClientNotes = pgTable(
+  'pro_client_notes',
+  {
+    id: serial('id').primaryKey(),
+    proUserId: integer('pro_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    customerUserId: integer('customer_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    note: text('note').notNull(),
+    followUpAt: timestamp('follow_up_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('pro_client_notes_pro_user_id_customer_user_id_index').on(table.proUserId, table.customerUserId),
+  ],
+)
+
 export type User = typeof users.$inferSelect
 export type NewUser = typeof users.$inferInsert
 export type Job = typeof jobs.$inferSelect
