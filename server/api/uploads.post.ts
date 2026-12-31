@@ -8,15 +8,20 @@ const MAX_TOTAL_BYTES = 5 * 1024 * 1024
 const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'])
 
 function safeExt(name: string, mimeType: string): string {
+  const byMime: Record<string, string> = {
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+    'image/gif': '.gif',
+    'image/heic': '.heic',
+    'image/heif': '.heif',
+  }
+  if (byMime[mimeType]) return byMime[mimeType]
+
   const ext = extname(name).toLowerCase().replace(/[^a-z0-9.]/g, '')
-  if (ext) return ext.slice(0, 10)
-  if (mimeType === 'image/jpeg') return '.jpg'
-  if (mimeType === 'image/png') return '.png'
-  if (mimeType === 'image/webp') return '.webp'
-  if (mimeType === 'image/gif') return '.gif'
-  if (mimeType === 'video/mp4') return '.mp4'
-  if (mimeType === 'video/quicktime') return '.mov'
-  return ''
+  const allowedExts = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif'])
+  if (ext && allowedExts.has(ext)) return ext.slice(0, 10)
+  return '.img'
 }
 
 export default defineEventHandler(async (event) => {
