@@ -4,8 +4,8 @@
 
 TheLocalPro is a local-services marketplace SaaS. Homeowners can create customer accounts, log in, verify contact details + access a responsive customer dashboard. Landing, public, legal, help + marketplace discovery pages are in place. Reference product features in [`reference.md`](./reference.md) are being built incrementally.
 
-> **Phase:** Apple-style responsive PWA + customer auth + verification + scalable dashboard foundation.  
-> **Not yet live:** service-provider registration, social OAuth, payments, real matching + job execution, actual message threads + reviews, saved pros persistence. Pricing + testimonials on landing are clearly marked illustrative.
+> **Phase:** Apple-style responsive PWA + customer/pro/admin flows + verification + marketplace foundation.  
+> **Not yet live:** social OAuth, real payments/escrow (final phase), AI/smart features, full provider integrations (KYC/license/insurance/background checks), and advanced growth/home-OS features. Pricing + testimonials on landing are clearly marked illustrative.
 
 ## Tech stack
 
@@ -51,10 +51,10 @@ Open `http://localhost:3000`. Register at `/register`; log in at `/login`; dashb
 | `NUXT_PUBLIC_SITE_URL` | No | Canonical site + verification links + trusted origin; default `http://localhost:3000` |
 | `NUXT_DATABASE_URL` | No | Nuxt runtime override for `DATABASE_URL` |
 | `DATABASE_POOL_MAX` | No | Pool maximum, default `10` |
-| `MAIL_PROVIDER` | No | `console` local / `resend`; production defaults `resend` |
-| `RESEND_API_KEY`, `MAIL_FROM` | For Resend | Email verification delivery |
-| `SMS_PROVIDER` | No | `console` local / `twilio`; production defaults `twilio` |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | For Twilio | SMS verification delivery |
+| `MAIL_PROVIDER` | No | `console` local / `smtp`; production should use `smtp` |
+| `MAIL_FROM` / `SMTP_*` | For SMTP | Email delivery (verification/reset) |
+| `SMS_PROVIDER` | No | `console` local / `ims`; production should use `ims` |
+| `IMS_*` | For IMS | SMS verification delivery |
 | `TRUSTED_ORIGINS` | No | Additional comma-separated allowed POST origins |
 
 Local `MAIL_PROVIDER=console` + `SMS_PROVIDER=console` can print verification material in **development only**; verification isn’t delivered externally. Production verification requires a configured mail + SMS provider. Secrets stay server-side.
@@ -85,14 +85,15 @@ Phone verification:
 ### Login `POST /api/auth/login`
 - Customers + existing service-provider accounts share `/login`.
 - Email normalization + validation; generic invalid-credentials response; dummy verification work for unknown users; no account-role requirement in current customer phase.
-- `remember` chooses session duration; `accountType` is collected in UI but service-provider app permissions aren’t implemented.
+- `remember` chooses session duration.
 - `replaceUserSession` regenerates session + clears previous data.
 - Failed attempts aren’t revealed; per-identity + IP attempts are rate-limited in shared PostgreSQL.
 - Logout `DELETE /api/_auth/session`; UI logout + route protection.
-- `middleware/auth` protects `/active-jobs`, `/quoted-jobs`, `/in-progress-jobs`, `/inbox`, `/settings`, `/saved`, + redirects to login with safe local `redirectTo`; login only allows same-origin relative redirects.
+- `middleware/auth` protects customer/protected routes and redirects to login with a safe local `redirectTo`; login only allows same-origin relative redirects.
+- Password reset is available via `/forgot-password` and `/reset-password` (`POST /api/auth/forgot-password`, `POST /api/auth/reset-password`).
 
 ### Registration + login pages
-Reusable `AuthShell`, `PasswordInput`, `SocialAuthButtons`; social buttons are **not connected**. No password reset page yet. Phone + email verification panels are on dashboard/profile. Service-provider registration is separate future work.
+Reusable auth UI components; social buttons are **not connected**. Phone + email verification panels are on dashboard/profile. Service-provider registration/onboarding exists under `/pro/*`.
 
 ## Customer workspace
 
