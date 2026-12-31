@@ -11,10 +11,19 @@ const { data: notifData, refresh: refreshNotifs } = await useFetch<{ unread: num
 const unreadNotifs = computed(() => notifData.value?.unread ?? 0)
 
 onMounted(() => {
-  const tick = () => { if (loggedIn.value) refreshNotifs().catch(() => null) }
-  const id = window.setInterval(tick, 30000)
+  const tick = () => {
+    if (!loggedIn.value) return
+    if (document.visibilityState !== 'visible') return
+    refreshNotifs().catch(() => null)
+  }
+  const id = window.setInterval(tick, 120000)
   window.addEventListener('focus', tick)
-  onUnmounted(() => { window.clearInterval(id); window.removeEventListener('focus', tick) })
+  document.addEventListener('visibilitychange', tick)
+  onUnmounted(() => {
+    window.clearInterval(id)
+    window.removeEventListener('focus', tick)
+    document.removeEventListener('visibilitychange', tick)
+  })
 })
 
 const navItems: NavigationMenuItem[] = [
