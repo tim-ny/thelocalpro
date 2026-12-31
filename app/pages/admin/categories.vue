@@ -10,6 +10,11 @@ const filtered = computed(() => {
   if (!needle) return rows.value
   return rows.value.filter((c:any) => `${c.name} ${c.slug} ${(c.services||[]).map((s:any)=>s.name+' '+s.slug).join(' ')}`.toLowerCase().includes(needle))
 })
+const page = ref(1)
+const pageSize = 20
+watch(q, () => { page.value = 1 })
+const total = computed(() => filtered.value.length)
+const paged = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 const form = reactive({ name:'', slug:'' })
 const svcForm = reactive<Record<number, { name:string; slug:string }>>({})
 const busy = ref<string|number|null>(null)
@@ -28,9 +33,11 @@ async function removeService(id:number){ if(!confirm('Delete specialization?')) 
 </script>
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 class="text-2xl font-bold text-highlighted">Categories & specializations</h1><p class="mt-1 text-sm text-muted">Manage categories and the specializations shown when posting jobs. Disabled items are hidden from job posting.</p></div>
-      <UInput v-model="q" icon="i-lucide-search" placeholder="Search categories/specializations..." class="w-full sm:w-72" />
+    <div class="sticky top-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-default/95 backdrop-blur border-b border-default">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 class="text-2xl font-bold text-highlighted">Categories & specializations</h1><p class="mt-1 text-sm text-muted">Manage categories and the specializations shown when posting jobs. Disabled items are hidden from job posting.</p></div>
+        <UInput v-model="q" icon="i-lucide-search" placeholder="Search categories/specializations..." class="w-full sm:w-72" />
+      </div>
     </div>
     <UCard variant="outline">
       <div class="grid gap-3 sm:grid-cols-3">
@@ -41,8 +48,8 @@ async function removeService(id:number){ if(!confirm('Delete specialization?')) 
     </UCard>
 
     <div v-if="pending" class="space-y-2"><USkeleton v-for="n in 4" :key="n" class="h-16 w-full" /></div>
-    <UCard v-else-if="!filtered.length" variant="outline"><p class="text-sm text-muted py-4 text-center">No categories found.</p></UCard>
-    <UCard v-for="r in filtered" :key="r.id" variant="outline" :ui="{ body: 'p-0 sm:p-0' }">
+    <UCard v-else-if="!paged.length" variant="outline"><p class="text-sm text-muted py-4 text-center">No categories found.</p></UCard>
+    <UCard v-for="(r, idx) in paged" :key="r.id" variant="outline" :ui="{ body: 'p-0 sm:p-0' }" :class="idx % 2 === 0 ? 'bg-default' : 'bg-muted/10'">
       <button class="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-elevated/30" @click="toggleExpand(r.id)">
         <div class="min-w-0">
           <div class="flex items-center gap-2">
@@ -88,5 +95,9 @@ async function removeService(id:number){ if(!confirm('Delete specialization?')) 
         </div>
       </div>
     </UCard>
+    <div v-if="total > pageSize" class="flex items-center justify-between gap-3 border-t border-default px-1 py-3">
+      <p class="text-xs text-muted">{{ total }} category(ies)</p>
+      <UPagination v-model:page="page" :items-per-page="pageSize" :total="total" />
+    </div>
   </div>
 </template>

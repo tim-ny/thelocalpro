@@ -8,6 +8,11 @@ const q = ref('')
 const { data, pending, refresh } = await useFetch('/api/admin/jobs', { key:'admin-jobs', query: computed(() => ({ q: q.value || undefined })) })
 const rows = computed(() => ((data.value as any)?.jobs || []) as Row[])
 const busy = ref<number | null>(null)
+const page = ref(1)
+const pageSize = 20
+watch(q, () => { page.value = 1 })
+const total = computed(() => rows.value.length)
+const pagedRows = computed(() => rows.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 
 async function save(job: any) { busy.value = job.id; try { await $fetch(`/api/admin/jobs/${job.id}`, { method: 'PATCH', body: { title: job.title, status: job.status, location: job.location, category: job.category, isDisabled: job.isDisabled } }); await refresh() } finally { busy.value = null } }
 async function toggle(job:any){ job.isDisabled=!job.isDisabled; await save(job) }
@@ -43,10 +48,14 @@ const columns: TableColumn<Row>[] = [
 </script>
 <template>
   <div class="space-y-4">
-    <div><h1 class="text-2xl font-bold text-highlighted">Jobs</h1><p class="mt-1 text-sm text-muted">Manage jobs posted on the platform.</p></div>
+    <div class="sticky top-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-default/95 backdrop-blur border-b border-default">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 class="text-2xl font-bold text-highlighted">Jobs</h1><p class="mt-1 text-sm text-muted">Manage jobs posted on the platform.</p></div>
+        <UInput v-model="q" icon="i-lucide-search" placeholder="Search jobs..." class="w-full sm:w-72" />
+      </div>
+    </div>
     <UCard variant="outline" :ui="{ body: 'p-0 sm:p-0' }">
-      <div class="border-b border-default p-4"><UInput v-model="q" icon="i-lucide-search" placeholder="Search jobs..." class="max-w-sm" /></div>
-      <UTable :data="rows" :columns="columns" :loading="pending" :empty="'No jobs found.'" :ui="{ td: 'p-2 text-xs', th: 'p-2 text-xs' }">
+      <UTable :data="pagedRows" :columns="columns" :loading="pending" :empty="'No jobs found.'" :ui="{ td: 'p-2 text-xs', th: 'p-2 text-xs bg-elevated/40', tbody: 'divide-y divide-default [&>tr:nth-child(even)]:bg-muted/20 [&>tr:nth-child(odd)]:bg-default' }">
         <template #title-cell="{ row }"><span class="font-medium text-highlighted line-clamp-1">{{ row.original.title }}</span></template>
         <template #customerName-cell="{ row }">
           <div class="min-w-0 leading-tight">
@@ -69,6 +78,10 @@ const columns: TableColumn<Row>[] = [
           </UDropdownMenu>
         </template>
       </UTable>
+      <div class="flex items-center justify-between gap-3 border-t border-default px-4 py-3">
+        <p class="text-xs text-muted">{{ total }} job(s)</p>
+        <UPagination v-model:page="page" :items-per-page="pageSize" :total="total" />
+      </div>
     </UCard>
   </div>
 </template>

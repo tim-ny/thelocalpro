@@ -10,6 +10,11 @@ const { data, pending, refresh } = await useFetch('/api/admin/users', { key: 'ad
 const rows = computed(() => ((data.value as any)?.users || []) as Row[])
 const notice = ref('')
 const busy = ref<number | null>(null)
+const page = ref(1)
+const pageSize = 20
+watch(q, () => { page.value = 1 })
+const total = computed(() => rows.value.length)
+const pagedRows = computed(() => rows.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 const detail = ref<any>(null)
 const detailOpen = ref(false)
 const detailLoading = ref(false)
@@ -42,9 +47,14 @@ const columns: TableColumn<Row>[] = [
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 class="text-2xl font-bold text-highlighted">Customers</h1><p class="mt-1 text-sm text-muted">Manage customer accounts, jobs, and impersonation.</p></div>
-      <UButton label="Create customer" icon="i-lucide-plus" @click="createOpen = !createOpen" />
+    <div class="sticky top-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-default/95 backdrop-blur border-b border-default">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 class="text-2xl font-bold text-highlighted">Customers</h1><p class="mt-1 text-sm text-muted">Manage customer accounts, jobs, and impersonation.</p></div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <UInput v-model="q" icon="i-lucide-search" placeholder="Search customers..." class="w-full sm:w-72" />
+          <UButton label="Create" icon="i-lucide-plus" @click="createOpen = !createOpen" />
+        </div>
+      </div>
     </div>
     <UAlert v-if="notice" color="neutral" variant="subtle" :title="notice" />
     <UCard v-if="createOpen" variant="outline">
@@ -59,8 +69,7 @@ const columns: TableColumn<Row>[] = [
     </UCard>
 
     <UCard variant="outline" :ui="{ body: 'p-0 sm:p-0' }">
-      <div class="border-b border-default p-4 flex items-center gap-3"><UInput v-model="q" icon="i-lucide-search" placeholder="Search customers..." class="max-w-sm" /><span class="text-xs text-muted">{{ rows.length }} result(s)</span></div>
-      <UTable :data="rows" :columns="columns" :loading="pending" :empty="'No customers found.'">
+      <UTable :data="pagedRows" :columns="columns" :loading="pending" :empty="'No customers found.'" :ui="{ td: 'p-2 text-xs', th: 'p-2 text-xs bg-elevated/40', tbody: 'divide-y divide-default [&>tr:nth-child(even)]:bg-muted/20 [&>tr:nth-child(odd)]:bg-default' }">
         <template #name-cell="{ row }">
           <span class="font-medium text-highlighted">{{ row.original.name || '—' }}</span>
         </template>
@@ -76,6 +85,10 @@ const columns: TableColumn<Row>[] = [
           </UDropdownMenu>
         </template>
       </UTable>
+      <div class="flex items-center justify-between gap-3 border-t border-default px-4 py-3">
+        <p class="text-xs text-muted">{{ total }} customer(s)</p>
+        <UPagination v-model:page="page" :items-per-page="pageSize" :total="total" />
+      </div>
     </UCard>
 
     <UModal v-model:open="detailOpen" title="Customer details">

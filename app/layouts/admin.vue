@@ -46,7 +46,7 @@ async function logout() {
 
 <template>
   <div class="min-h-screen bg-default">
-    <div class="grid lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div class="mx-auto grid max-w-[1680px] lg:grid-cols-[240px_minmax(0,1fr)]">
       <aside class="border-b border-default bg-elevated/20 p-4 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:border-b-0 lg:border-r">
         <div class="mb-6">
           <NuxtLink to="/admin" class="flex items-center gap-2 font-semibold text-highlighted">
