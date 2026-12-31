@@ -51,6 +51,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, statusMessage: 'Invalid email or password.' })
   }
 
+  if (user.isDisabled) {
+    throw createError({ statusCode: 403, statusMessage: 'This account has been disabled. Contact support.' })
+  }
+
   // Transparently upgrade password hashes when scrypt parameters are strengthened.
   if (passwordNeedsReHash(password)) {
     try {
