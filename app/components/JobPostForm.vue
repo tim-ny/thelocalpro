@@ -34,6 +34,15 @@ function emptyState(): JobState {
   return { title: '', category: '', specialization: '', description: '', location: '', budgetMin: '', budgetMax: '', preferredTiming: '', agreeToTerms: false }
 }
 
+const route = useRoute()
+const requestedBusinessIdFromQuery = computed(() => {
+  const raw = Number(route.query.requestedBusinessId)
+  return Number.isInteger(raw) && raw > 0 ? raw : null
+})
+const requestedBusinessId = ref<number | null>(requestedBusinessIdFromQuery.value)
+watch(requestedBusinessIdFromQuery, (v) => { if (v) requestedBusinessId.value = v }, { immediate: true })
+const requestedProName = computed(() => String(route.query.proName || '').trim() || null)
+
 const state = reactive<JobState>(emptyState())
 const submitting = ref(false)
 const notice = ref<{ title: string; description: string; color: 'success' | 'error' | 'neutral' } | null>(null)
@@ -68,6 +77,10 @@ const submitLabel = computed(() => {
   return props.compact ? 'Post job' : 'Post job + get quotes'
 })
 
+watch(() => route.query.category, (v) => {
+  if (typeof v === 'string' && v && !state.category) state.category = v
+}, { immediate: true })
+
 watch(() => state.category, () => {
   state.specialization = ''
 })
@@ -101,7 +114,7 @@ function dollarsToCents(value: string): number | undefined {
   return Number.isFinite(amount) ? Math.round(amount * 100) : undefined
 }
 
-function snapshot(formState: JobState | Partial<JobState>): Partial<JobState> {
+function snapshot(formState: JobState | Partial<JobState>): Partial<JobState> & { requestedBusinessId?: number | null } {
   return {
     title: formState.title ?? '',
     category: formState.category ?? '',
@@ -112,6 +125,7 @@ function snapshot(formState: JobState | Partial<JobState>): Partial<JobState> {
     budgetMax: formState.budgetMax ?? '',
     preferredTiming: formState.preferredTiming ?? '',
     agreeToTerms: formState.agreeToTerms ?? false,
+    requestedBusinessId: requestedBusinessId.value,
   }
 }
 
@@ -177,8 +191,9 @@ function restorePendingJob() {
   try {
     const raw = sessionStorage.getItem(PENDING_JOB_KEY)
     if (!raw) return
-    const pending = JSON.parse(raw) as Partial<JobState>
+    const pending = JSON.parse(raw) as Partial<JobState> & { requestedBusinessId?: number | null }
     Object.assign(state, snapshot(pending))
+    if (!requestedBusinessId.value && pending.requestedBusinessId) requestedBusinessId.value = pending.requestedBusinessId
   }
   catch { sessionStorage.removeItem(PENDING_JOB_KEY) }
 }
@@ -226,6 +241,7 @@ async function onSubmit(event: FormSubmitEvent<JobState>) {
         budgetMin: dollarsToCents(formState.budgetMin),
         budgetMax: dollarsToCents(formState.budgetMax),
         preferredTiming: formState.preferredTiming || undefined,
+        requestedBusinessId: requestedBusinessId.value || undefined,
         attachments,
       },
     })
@@ -265,6 +281,15 @@ onMounted(async () => { restorePendingJob(); await refreshVerification() })
     </UCard>
 
     <UCard :class="!props.compact && guest ? 'mt-6' : ''" :ui="cardUi">
+      <UAlert
+        v-if="requestedBusinessId"
+        class="mb-5"
+        color="primary"
+        variant="subtle"
+        title="Direct quote request"
+        :description="requestedProName ? `This job will be sent directly to ${requestedProName}. Only this pro will receive your request.` : 'This job will be sent directly to the selected pro. Only this pro will receive your request.'"
+        icon="i-lucide-user-check"
+      />
       <UForm novalidate :class="props.compact ? 'space-y-4' : 'space-y-5'" :state="state" :validate="validate" @submit="onSubmit">
         <UFormField name="title" label="Job title" required>
           <UInput v-model="state.title" name="title" placeholder="e.g. Replace kitchen faucet + check shut-off valves" class="w-full" />

@@ -207,6 +207,8 @@ export const jobs = pgTable(
     preferredTiming: varchar('preferred_timing', { length: 50 }),
     status: jobStatusEnum('status').notNull().default('active'),
     isDisabled: boolean('is_disabled').notNull().default(false),
+    requestedProUserId: integer('requested_pro_user_id').references(() => users.id, { onDelete: 'set null' }),
+    requestedBusinessId: integer('requested_business_id').references(() => businesses.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

@@ -27,6 +27,8 @@ type JobForMatch = {
   specialization?: string | null
   location: string | null
   status: string
+  requestedBusinessId?: number | null
+  requestedProUserId?: number | null
 }
 
 export async function matchJobToBusinesses(jobId: number) {
@@ -38,6 +40,8 @@ export async function matchJobToBusinesses(jobId: number) {
     specialization: jobs.specialization,
     location: jobs.location,
     status: jobs.status,
+    requestedBusinessId: jobs.requestedBusinessId,
+    requestedProUserId: jobs.requestedProUserId,
   }).from(jobs).where(eq(jobs.id, jobId)).limit(1)
 
   if (!job || job.status !== 'active') return { matched: 0 }
@@ -46,7 +50,18 @@ export async function matchJobToBusinesses(jobId: number) {
 
 export async function matchJobRecordToBusinesses(job: JobForMatch) {
   const db = useDb()
-  if (job.status !== 'active' || !job.category) return { matched: 0 }
+  if (job.status !== 'active') return { matched: 0 }
+
+  // Direct request to a specific pro/business: only match that business.
+  if (job.requestedBusinessId) {
+    const [biz] = await db.select({ id: businesses.id, userId: businesses.userId, isDisabled: businesses.isDisabled }).from(businesses).where(eq(businesses.id, job.requestedBusinessId)).limit(1)
+    if (!biz || biz.isDisabled || biz.userId === job.userId) return { matched: 0 }
+    await db.delete(jobMatches).where(eq(jobMatches.jobId, job.id))
+    await db.insert(jobMatches).values({ jobId: job.id, businessId: biz.id, distanceKm: null, score: 1000 })
+    return { matched: 1 }
+  }
+
+  if (!job.category) return { matched: 0 }
 
   // Resolve job category slug -> category id
   const [category] = await db.select({ id: workCategories.id, slug: workCategories.slug })

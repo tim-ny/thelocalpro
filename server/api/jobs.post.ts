@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { useDb } from '../db'
-import { jobAttachments, jobs, users } from '../db/schema'
+import { businesses, jobAttachments, jobs, users } from '../db/schema'
 import { createJobSchema } from '../../shared/schemas/job'
 import { enforceRateLimit } from '../utils/rate-limit'
 import { asUserId } from '../utils/verification'
@@ -21,6 +21,15 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
   const [customer] = await db.select({ emailVerifiedAt: users.emailVerifiedAt, phoneVerifiedAt: users.phoneVerifiedAt }).from(users).where(eq(users.id, userId)).limit(1)
   if (!customer) throw createError({ statusCode: 404, statusMessage: 'Account not found.' })
+
+  let requestedProUserId: number | null = null
+  let requestedBusinessId: number | null = null
+  if (parsed.data.requestedBusinessId) {
+    const [biz] = await db.select({ id: businesses.id, userId: businesses.userId, isDisabled: businesses.isDisabled }).from(businesses).where(eq(businesses.id, parsed.data.requestedBusinessId)).limit(1)
+    if (!biz || biz.isDisabled) throw createError({ statusCode: 404, statusMessage: 'Selected pro was not found.' })
+    requestedBusinessId = biz.id
+    requestedProUserId = biz.userId
+  }
 
   if (!customer.emailVerifiedAt || !customer.phoneVerifiedAt) {
     throw createError({
@@ -49,6 +58,8 @@ export default defineEventHandler(async (event) => {
           budgetMin: parsed.data.budgetMin ?? null,
           budgetMax: parsed.data.budgetMax ?? null,
           preferredTiming: parsed.data.preferredTiming?.trim() || null,
+          requestedProUserId,
+          requestedBusinessId,
           status: 'active',
         })
         .returning()
@@ -85,8 +96,11 @@ export default defineEventHandler(async (event) => {
         id: inserted.id,
         userId: inserted.userId,
         category: inserted.category || '',
+        specialization: inserted.specialization || null,
         location: inserted.location,
         status: inserted.status,
+        requestedBusinessId: inserted.requestedBusinessId ?? null,
+        requestedProUserId: inserted.requestedProUserId ?? null,
       })
     } catch (fallbackError) {
       console.error('[jobs] fallback job matching failed', { jobId: inserted.id, error: fallbackError })

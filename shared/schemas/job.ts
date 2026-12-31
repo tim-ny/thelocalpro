@@ -17,6 +17,7 @@ export const createJobSchema = z
     budgetMin: z.number().int().nonnegative().optional().nullable(),
     budgetMax: z.number().int().nonnegative().optional().nullable(),
     preferredTiming: z.string().trim().max(50).optional().or(z.literal('')),
+    requestedBusinessId: z.coerce.number().int().positive().optional(),
     attachments: z.array(jobAttachmentSchema).max(5).optional().default([]),
   })
   .superRefine((value, ctx) => {
