@@ -76,7 +76,7 @@ export default defineEventHandler(async (event) => {
     body: parsed.data.accept
       ? `Your job “${job.title}” was accepted and moved to in progress.`
       : `You received a new quote for “${job.title}”. Open the conversation to discuss or bargain.`,
-    href: parsed.data.accept ? '/in-progress-jobs' : '/inbox',
+    href: parsed.data.accept ? '/job-history' : '/inbox',
   }).catch(() => null)
 
   return { ok: true, accepted: parsed.data.accept }

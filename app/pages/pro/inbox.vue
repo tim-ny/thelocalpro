@@ -67,6 +67,9 @@ async function openConversation(id: string) {
     messages.value = result.messages
     threadItems.value = buildThreadItems(result.messages, conversation)
     await $fetch('/api/inbox/read', { method: 'POST', body: { jobId: 0, proId: conversation.proId, customerId } }).catch(() => null)
+    const conv = conversations.value.find(item => item.id === id)
+    if (conv) conv.unreadCount = 0
+    await Promise.allSettled([refresh(), refreshNuxtData('pro-dashboard')])
   } catch (e) { if (seq === loadSeq) messagesError.value = e instanceof Error ? e.message : 'Couldn’t load conversation.' }
   finally { if (seq === loadSeq) messagesPending.value = false }
 }

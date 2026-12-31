@@ -20,6 +20,6 @@ export default defineEventHandler(async (event) => {
 
   await db.update(bookings).set({ status: 'cancelled', updatedAt: new Date() }).where(eq(bookings.id, booking.id))
   const other = booking.customerId === userId ? booking.proId : booking.customerId
-  await createNotification({ userId: other, type: 'booking_cancelled', title: 'Booking cancelled', body: 'A scheduled booking was cancelled.', href: booking.customerId === userId ? '/pro/in-progress' : '/in-progress-jobs' }).catch(() => null)
+  await createNotification({ userId: other, type: 'booking_cancelled', title: 'Booking cancelled', body: 'A scheduled booking was cancelled.', href: booking.customerId === userId ? '/pro/in-progress' : '/job-history' }).catch(() => null)
   return { ok: true }
 })

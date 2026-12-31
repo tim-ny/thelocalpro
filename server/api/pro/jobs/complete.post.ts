@@ -32,12 +32,12 @@ export default defineEventHandler(async (event) => {
 
   const { recordJobEvent } = await import('../../../utils/job-events')
   if (bothDone) {
-    await createNotification({ userId: row.customerId, type: 'job_completed', title: 'Job completed', body: `"${row.jobTitle}" is now completed by both parties. You can leave a rating.`, href: '/in-progress-jobs' }).catch(() => null)
+    await createNotification({ userId: row.customerId, type: 'job_completed', title: 'Job completed', body: `"${row.jobTitle}" is now completed by both parties. You can leave a rating.`, href: '/job-history' }).catch(() => null)
     await recordJobEvent({ jobId: row.jobId, actorUserId: userId, type: 'job_completed', fromStatus: row.jobStatus, toStatus: 'completed', note: 'Pro confirmed completion (both parties confirmed)' })
     return { ok: true, status: 'completed' }
   }
 
-  await createNotification({ userId: row.customerId, type: 'job_completion_requested', title: 'Completion confirmation requested', body: `The pro marked "${row.jobTitle}" as completed. Confirm completion to finalize the job.`, href: '/in-progress-jobs' }).catch(() => null)
+  await createNotification({ userId: row.customerId, type: 'job_completion_requested', title: 'Completion confirmation requested', body: `The pro marked "${row.jobTitle}" as completed. Confirm completion to finalize the job.`, href: '/job-history' }).catch(() => null)
   await recordJobEvent({ jobId: row.jobId, actorUserId: userId, type: 'job_completion_requested', fromStatus: row.jobStatus, toStatus: row.jobStatus, note: 'Pro confirmed completion; waiting for customer confirmation' })
   return { ok: true, status: 'waiting_for_customer' }
 })

@@ -9,7 +9,7 @@ const { open: openPostJobModal } = usePostJobModal()
 const tabs = [
   { label: 'Active jobs', value: 'active', to: '/active-jobs', icon: 'i-lucide-circle-dot' },
   { label: 'Quoted jobs', value: 'quoted', to: '/quoted-jobs', icon: 'i-lucide-badge-dollar-sign' },
-  { label: 'Job history', value: 'in-progress', to: '/in-progress-jobs', icon: 'i-lucide-clipboard-list' },
+  { label: 'Job history', value: 'in-progress', to: '/job-history', icon: 'i-lucide-clipboard-list' },
   { label: 'Inbox', value: 'messages', to: '/inbox', icon: 'i-lucide-inbox' },
   { label: 'Settings', value: 'settings', to: '/settings', icon: 'i-lucide-settings' },
 ]

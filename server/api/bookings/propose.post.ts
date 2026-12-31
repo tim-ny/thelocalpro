@@ -25,6 +25,6 @@ export default defineEventHandler(async (event) => {
   if (Number.isNaN(when.getTime()) || when.getTime() < Date.now() - 5 * 60 * 1000) throw createError({ statusCode: 422, statusMessage: 'Choose a valid future time.' })
 
   await db.insert(bookings).values({ jobId: row.jobId, proId: userId, customerId: row.customerId, scheduledAt: when, note: parsed.data.note || null, status: 'proposed' })
-  await createNotification({ userId: row.customerId, type: 'booking_proposed', title: 'Schedule proposed', body: `A pro proposed a time for “${row.jobTitle}”.`, href: '/in-progress-jobs' }).catch(() => null)
+  await createNotification({ userId: row.customerId, type: 'booking_proposed', title: 'Schedule proposed', body: `A pro proposed a time for “${row.jobTitle}”.`, href: '/job-history' }).catch(() => null)
   return { ok: true }
 })
