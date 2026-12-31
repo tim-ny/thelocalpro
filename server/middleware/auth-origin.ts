@@ -1,6 +1,8 @@
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
 export default defineEventHandler((event) => {
-  if (event.method !== 'POST') return
-  if (!event.path.startsWith('/api/auth/')) return
+  if (!MUTATING_METHODS.has(event.method)) return
+  if (!event.path.startsWith('/api/')) return
 
   const origin = getRequestHeader(event, 'origin')
   if (!origin) return // Non-browser clients; session cookies are SameSite + sealed.
