@@ -19,7 +19,7 @@ const form = reactive({ name: '', email: '', phone: '', location: '', password: 
 
 async function createUser() { busy.value = -1; notice.value = ''; try { await $fetch('/api/admin/users', { method: 'POST', body: { ...form, role: 'customer' } }); createOpen.value = false; form.name=''; form.email=''; form.phone=''; form.location=''; form.password=''; await refresh() } catch (e:any) { notice.value = e?.data?.statusMessage || 'Could not create customer.' } finally { busy.value = null } }
 async function toggleDisabled(user: Row) { busy.value = user.id; try { await $fetch(`/api/admin/users/${user.id}`, { method: 'PATCH', body: { isDisabled: !user.isDisabled } }); notice.value = user.isDisabled ? 'Customer enabled.' : 'Customer disabled.'; await refresh() } catch(e:any){ notice.value = e?.data?.statusMessage || 'Action failed.' } finally { busy.value = null } }
-async function impersonate(user: Row) { busy.value = user.id; try { await $fetch('/api/admin/impersonate/start', { method: 'POST', body: { userId: user.id } }); const { fetch } = useUserSession(); await fetch(); await navigateTo('/active-jobs', { external: true }) } catch(e:any){ notice.value = e?.data?.statusMessage || 'Could not impersonate.'; busy.value = null } }
+async function impersonate(user: Row) { busy.value = user.id; try { await $fetch('/api/admin/impersonate/start', { method: 'POST', body: { userId: user.id } }); window.location.href = '/active-jobs' } catch(e:any){ notice.value = e?.data?.statusMessage || 'Could not impersonate.'; busy.value = null } }
 async function openDetail(id:number){ detailOpen.value=true; detailLoading.value=true; try { detail.value = await $fetch(`/api/admin/users/${id}/detail`) } finally { detailLoading.value=false } }
 
 function actions(user: Row) {
