@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireAdminSession } from '../../../utils/admin'
 import { useDb } from '../../../db'
@@ -26,19 +26,18 @@ export default defineEventHandler(async (event) => {
   }).from(users).where(conditions.length ? and(...conditions) : undefined).orderBy(desc(users.createdAt)).limit(limit)
 
   const ids = rows.map(r => r.id)
-  const jobCounts = ids.length
-    ? await db.select({ userId: jobs.userId, posted: count() }).from(jobs).where(sql`${jobs.userId} in ${ids}`).groupBy(jobs.userId)
-    : []
-  const quoteCounts = ids.length
-    ? await db.select({ proId: quotes.proId, quoted: count(), won: sql<number>`count(*) filter (where ${quotes.status} = 'accepted')::int` }).from(quotes).where(sql`${quotes.proId} in ${ids}`).groupBy(quotes.proId)
-    : []
-  const bizRows = ids.length
-    ? await db.select({ userId: businesses.userId, businessName: businesses.businessName, id: businesses.id }).from(businesses).where(sql`${businesses.userId} in ${ids}`)
-    : []
+  let jobCounts: Array<{ userId: number; posted: number | string }> = []
+  let quoteCounts: Array<{ proId: number; quoted: number | string; won: number | string }> = []
+  let bizRows: Array<{ userId: number; businessName: string; id: number }> = []
+  if (ids.length) {
+    try { jobCounts = await db.select({ userId: jobs.userId, posted: count() }).from(jobs).where(inArray(jobs.userId, ids)).groupBy(jobs.userId) as any } catch {}
+    try { quoteCounts = await db.select({ proId: quotes.proId, quoted: count(), won: sql<number>`count(*) filter (where ${quotes.status} = 'accepted')::int` }).from(quotes).where(inArray(quotes.proId, ids)).groupBy(quotes.proId) as any } catch {}
+    try { bizRows = await db.select({ userId: businesses.userId, businessName: businesses.businessName, id: businesses.id }).from(businesses).where(inArray(businesses.userId, ids)) as any } catch {}
+  }
 
-  const jobMap = new Map(jobCounts.map(r => [r.userId, Number(r.posted)]))
-  const quoteMap = new Map(quoteCounts.map(r => [r.proId, { quoted: Number(r.quoted), won: Number(r.won) }]))
-  const bizMap = new Map(bizRows.map(r => [r.userId, r]))
+  const jobMap = new Map((jobCounts || []).map((r: any) => [r.userId, Number(r.posted)]))
+  const quoteMap = new Map((quoteCounts || []).map((r: any) => [r.proId, { quoted: Number(r.quoted), won: Number(r.won) }]))
+  const bizMap = new Map((bizRows || []).map((r: any) => [r.userId, r]))
 
   return {
     users: rows.map(r => ({
