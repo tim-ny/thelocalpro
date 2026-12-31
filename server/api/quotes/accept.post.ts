@@ -4,6 +4,7 @@ import { useDb } from '../../db'
 import { jobs, quotes } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
 import { createNotification } from '../../utils/notifications'
+import { enforceRateLimit } from '../../utils/rate-limit'
 
 const schema = z.object({
   quoteId: z.coerce.number().int().positive(),
@@ -13,6 +14,7 @@ export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
   if (session.user.role !== 'customer') throw createError({ statusCode: 403, statusMessage: 'Customer account required.' })
   const userId = asUserId(session.user.id)
+  await enforceRateLimit(event, 'quote-accept', String(userId), 30, 60 * 60)
 
   const parsed = schema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid quote.' })
