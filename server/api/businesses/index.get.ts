@@ -5,6 +5,7 @@ import { businesses, jobs, quotes, reviews, users, workCategories } from '../../
 
 const schema = z.object({
   q: z.string().trim().max(120).optional().default(''),
+  location: z.string().trim().max(120).optional().default(''),
   category: z.string().trim().max(80).optional().default(''),
   verifiedOnly: z.coerce.boolean().optional().default(false),
   minRating: z.coerce.number().min(0).max(5).optional().default(0),
@@ -18,10 +19,8 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
 
   const hasFilter = Boolean(q || location || category || verifiedOnly || minRating > 0)
-  if (!hasFilter) return { businesses: [] }
 
-  const conditions = []
-  const qParts = [q, location].filter(Boolean)
+  const conditions = [eq(businesses.isDisabled, false)]
   if (q) conditions.push(or(ilike(businesses.businessName, `%${q}%`), ilike(businesses.description, `%${q}%`), ilike(workCategories.name, `%${q}%`)))
   if (location) conditions.push(ilike(businesses.location, `%${location}%`))
   if (category) conditions.push(eq(workCategories.slug, category))
