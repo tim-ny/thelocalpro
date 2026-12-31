@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { useDb } from '../../db'
 import { jobs, quotes, customerReviews } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
+import { enforceRateLimit } from '../../utils/rate-limit'
 
 const schema = z.object({
   jobId: z.coerce.number().int().positive(),
@@ -14,6 +15,7 @@ export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
   if (session.user.role !== 'business') throw createError({ statusCode: 403, statusMessage: 'Pro account required.' })
   const userId = asUserId(session.user.id)
+  await enforceRateLimit(event, 'customer-review-create', String(userId), 10, 60 * 60)
   const parsed = schema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid review.' })
 
