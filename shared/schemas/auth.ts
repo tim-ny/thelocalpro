@@ -31,5 +31,23 @@ export const loginSchema = z.object({
   accountType: z.enum(['customer', 'business']).default('customer'),
 })
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().max(320).pipe(z.email()),
+})
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().trim().min(1).max(512),
+    password: z.string().min(8).max(128),
+    confirmPassword: z.string().min(1).max(128),
+  })
+  .superRefine((value, ctx) => {
+    if (value.confirmPassword !== value.password) {
+      ctx.addIssue({ code: 'custom', path: ['confirmPassword'], message: 'Passwords don’t match.' })
+    }
+  })
+
 export type CustomerRegistrationInput = z.infer<typeof customerRegistrationSchema>
 export type LoginInput = z.infer<typeof loginSchema>
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>

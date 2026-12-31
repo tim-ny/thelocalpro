@@ -198,7 +198,7 @@ const highlights = [
               />
               <template #hint>
                 <NuxtLink
-                  to="/support"
+                  to="/forgot-password"
                   class="text-xs font-medium text-primary hover:underline"
                 >
                   Forgot password?

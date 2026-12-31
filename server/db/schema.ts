@@ -82,6 +82,23 @@ export const verificationCodes = pgTable(
   ],
 )
 
+export const passwordResetTokens = pgTable(
+  'password_reset_tokens',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('password_reset_tokens_user_id_used_at_index').on(table.userId, table.usedAt),
+    index('password_reset_tokens_token_hash_index').on(table.tokenHash),
+    index('password_reset_tokens_expires_at_index').on(table.expiresAt),
+  ],
+)
+
 export const locations = pgTable(
   'locations',
   {
