@@ -205,7 +205,7 @@ const { data: realData, status: realStatus } = await useFetch<{ businesses: Arra
   })),
   watch: [appliedQuery, appliedLocation, appliedCategory],
 })
-const realBusinesses = computed(() => hasSearchFilters.value ? (realData.value?.businesses ?? []) : [])
+const realBusinesses = computed(() => realData.value?.businesses ?? [])
 const { data: savedData, refresh: refreshSaved } = await useFetch<{ ids: number[] }>('/api/saved/ids', { default: () => ({ ids: [] }) })
 const savedIds = computed(() => new Set(savedData.value?.ids ?? []))
 const saving = ref<number | null>(null)
@@ -359,13 +359,7 @@ async function savePro(businessId: number) {
           </div>
         </div>
 
-        <div v-if="!hasSearchFilters" class="mt-6 rounded-xl border border-dashed border-default bg-muted/10 p-6 text-center">
-          <UIcon name="i-lucide-search" class="mx-auto size-8 text-muted" aria-hidden="true" />
-          <p class="mt-3 text-sm font-medium text-highlighted">Search to see matching pros</p>
-          <p class="mt-1 text-sm text-muted">Enter a service, location, or choose a trade filter, then press Search.</p>
-        </div>
-
-        <div v-else-if="realStatus === 'pending'" class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div v-if="realStatus === 'pending'" class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <USkeleton v-for="n in 6" :key="n" class="h-44 w-full rounded-xl" />
         </div>
 
