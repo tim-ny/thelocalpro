@@ -55,6 +55,7 @@ const section = computed<SettingsSection>(
 
 const { data } = useNuxtData<DashboardResponse>('customer-dashboard')
 const profile = computed(() => data.value?.profile)
+const profileReady = computed(() => !!data.value?.profile)
 const stats = computed(
   () =>
     data.value?.stats ?? {
@@ -307,6 +308,13 @@ watch(
         :class="route.params.section ? 'block' : 'hidden md:block'"
       >
         <div v-if="section === 'profile'" class="space-y-6">
+          <div v-if="!profileReady" class="rounded-xl border border-default bg-default p-5 sm:p-6 space-y-4">
+            <USkeleton class="h-16 w-16 rounded-full" />
+            <USkeleton class="h-10 w-full" />
+            <USkeleton class="h-10 w-full" />
+            <USkeleton class="h-10 w-2/3" />
+          </div>
+          <template v-else>
           <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
             <DashboardProfileAvatarUploader
               :avatar="profile?.avatar"
@@ -454,6 +462,7 @@ watch(
               />
             </div>
           </div>
+          </template>
         </div>
 
         <div v-else-if="section === 'notifications'" class="space-y-5">

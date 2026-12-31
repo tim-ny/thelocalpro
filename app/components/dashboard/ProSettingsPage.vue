@@ -10,7 +10,7 @@ const area = computed<SettingsArea>(() => (String(route.params.area || 'owner') 
 const section = computed(() => String(route.params.section || 'profile'))
 
 const requestFetch = useRequestFetch()
-const { data: profileData, refresh, status } = useAsyncData('pro-profile-settings', () => requestFetch('/api/pro/profile'), { lazy: true, default: () => useNuxtData<any>('pro-profile-settings').data.value ?? null })
+const { data: profileData, refresh, status } = useAsyncData('pro-profile-settings', () => requestFetch('/api/pro/profile'), { default: () => useNuxtData<any>('pro-profile-settings').data.value ?? null })
 const pending = computed(() => status.value === 'pending')
 
 const business = computed(() => (profileData.value as any)?.profile)
