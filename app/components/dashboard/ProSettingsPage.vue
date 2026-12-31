@@ -39,6 +39,13 @@ const newWorker = reactive({ name: '', email: '', phone: '', canManageBusiness: 
 const addingWorker = ref(false)
 const teamNotice = ref<{ color: 'success' | 'error'; title: string; description?: string } | null>(null)
 
+const { data: publicBizData } = useAsyncData('pro-public-portfolio', async () => {
+  const id = (profileData.value as any)?.profile?.id
+  if (!id) return null
+  return await $fetch<any>(`/api/businesses/${id}`).catch(() => null)
+}, { watch: [() => (profileData.value as any)?.profile?.id], default: () => null })
+const publicBiz = computed(() => (publicBizData.value as any)?.business || null)
+
 async function addWorker() {
   addingWorker.value = true
   teamNotice.value = null
@@ -419,6 +426,41 @@ async function onLogoChange(e: Event) {
                     <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onLogoChange">
                   </div>
                 </div>
+              </div>
+
+              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2"><UIcon name="i-lucide-briefcase-business" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Public portfolio</h3></div>
+                    <p class="mt-1 text-sm text-muted">How customers see your business, performance, and feedback.</p>
+                  </div>
+                  <UButton v-if="business?.id" :to="`/pros/${business.id}`" target="_blank" label="View public profile" size="sm" color="neutral" variant="outline" icon="i-lucide-external-link" />
+                </div>
+                <div class="mt-5 grid gap-3 sm:grid-cols-3">
+                  <div class="rounded-lg border border-default p-4">
+                    <p class="text-xs text-muted">Completed jobs</p>
+                    <p class="mt-1 text-2xl font-semibold text-highlighted">{{ publicBiz?.completedJobs ?? 0 }}</p>
+                  </div>
+                  <div class="rounded-lg border border-default p-4">
+                    <p class="text-xs text-muted">Average rating</p>
+                    <p class="mt-1 text-2xl font-semibold text-highlighted">{{ publicBiz?.avgRating ? Number(publicBiz.avgRating).toFixed(1) + ' ★' : 'No ratings yet' }}</p>
+                  </div>
+                  <div class="rounded-lg border border-default p-4">
+                    <p class="text-xs text-muted">Reviews</p>
+                    <p class="mt-1 text-2xl font-semibold text-highlighted">{{ publicBiz?.reviewCount ?? 0 }}</p>
+                  </div>
+                </div>
+                <div v-if="publicBiz?.reviews?.length" class="mt-5 space-y-3">
+                  <p class="text-sm font-medium text-highlighted">Recent customer feedback</p>
+                  <div v-for="r in publicBiz.reviews.slice(0,3)" :key="r.id" class="rounded-lg border border-default p-3">
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="text-sm font-medium text-highlighted">{{ r.customerName || 'Customer' }}</p>
+                      <p class="text-xs text-muted">{{ r.rating }}★</p>
+                    </div>
+                    <p v-if="r.comment" class="mt-1 text-sm text-muted">{{ r.comment }}</p>
+                  </div>
+                </div>
+                <p v-else class="mt-5 text-sm text-muted">No customer feedback yet. Completed jobs and reviews will appear here.</p>
               </div>
 
               <DashboardProBusinessProfileForm mode="settings" />
