@@ -610,5 +610,4 @@ async function savePro(businessId: number) {
         </div>
       </section>
     </UContainer>
-  </div>
 </template>
