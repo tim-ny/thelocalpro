@@ -1,7 +1,6 @@
 <script setup lang="ts">
 const route = useRoute()
 const { user, clear } = useUserSession()
-const impersonating = computed(() => Boolean((user.value as any)?.impersonatedBy))
 
 const links = [
   { label: 'Dashboard', to: '/admin', icon: 'i-lucide-layout-dashboard' },
@@ -13,15 +12,35 @@ const links = [
   { label: 'Settings', to: '/admin/settings', icon: 'i-lucide-settings' },
 ]
 
+const searchOpen = ref(false)
+const searchQ = ref('')
+const searchResults = ref<Array<{ type:string; label:string; description:string; to:string }>>([])
+const searching = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(searchQ, (q) => {
+  if (searchTimer) clearTimeout(searchTimer)
+  const needle = q.trim()
+  if (!needle) { searchResults.value = []; return }
+  searchTimer = setTimeout(async () => {
+    searching.value = true
+    try {
+      const res = await $fetch<{ results: typeof searchResults.value }>('/api/admin/search', { query: { q: needle } })
+      searchResults.value = res.results || []
+    } finally { searching.value = false }
+  }, 250)
+})
+
+function openSearch() { searchOpen.value = true; searchQ.value = ''; searchResults.value = [] }
+async function goResult(to: string) { searchOpen.value = false; await navigateTo(to) }
+
+defineShortcuts({
+  meta_k: () => openSearch(),
+})
+
 async function logout() {
   await clear()
   await navigateTo('/login')
-}
-
-async function stopImpersonation() {
-  await $fetch('/api/admin/impersonate/stop', { method: 'POST' })
-  await navigateTo('/admin')
-  await refreshNuxtData()
 }
 </script>
 
@@ -36,6 +55,13 @@ async function stopImpersonation() {
           </NuxtLink>
           <p class="mt-2 text-xs text-muted">{{ (user as any)?.name || (user as any)?.email }}</p>
         </div>
+
+        <UButton block color="neutral" variant="outline" icon="i-lucide-search" class="mb-4 justify-start" @click="openSearch">
+          <span class="flex-1 text-left">Search...</span>
+          <UKbd value="meta" />
+          <UKbd value="K" />
+        </UButton>
+
         <nav class="space-y-1">
           <NuxtLink
             v-for="link in links"
@@ -56,5 +82,27 @@ async function stopImpersonation() {
         <slot />
       </main>
     </div>
+
+    <UModal v-model:open="searchOpen" title="Search admin" :ui="{ content: 'sm:max-w-2xl' }">
+      <template #body>
+        <div class="space-y-3">
+          <UInput v-model="searchQ" autofocus icon="i-lucide-search" placeholder="Search customers, pros, jobs, categories, locations..." size="lg" />
+          <div v-if="searching" class="py-6 text-sm text-muted text-center">Searching...</div>
+          <div v-else-if="searchQ.trim() && !searchResults.length" class="py-6 text-sm text-muted text-center">No results for “{{ searchQ }}”.</div>
+          <ul v-else-if="searchResults.length" class="divide-y divide-default rounded-lg border border-default overflow-hidden">
+            <li v-for="(r, i) in searchResults" :key="i">
+              <button class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-elevated/50" @click="goResult(r.to)">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-highlighted truncate">{{ r.label }}</p>
+                  <p class="text-xs text-muted truncate">{{ r.description }}</p>
+                </div>
+                <UBadge color="neutral" variant="subtle" size="xs" class="shrink-0">{{ r.type }}</UBadge>
+              </button>
+            </li>
+          </ul>
+          <p v-else class="text-xs text-muted">Type to search across customers, pros, jobs, categories, and locations.</p>
+        </div>
+      </template>
+    </UModal>
   </div>
 </template>
