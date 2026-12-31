@@ -7,8 +7,7 @@ const role = computed(() => (user.value as any)?.role || '')
 async function stopImpersonation() {
   await $fetch('/api/admin/impersonate/stop', { method: 'POST' })
   await fetchSession()
-  await navigateTo('/admin')
-  await refreshNuxtData()
+  await navigateTo('/admin', { external: true })
 }
 </script>
 

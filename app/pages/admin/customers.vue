@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import type { TableColumn } from '#ui/types'
 definePageMeta({ layout: 'admin', middleware: 'admin-auth' })
 useSeoMeta({ title: 'Admin - Customers', robots: 'noindex, nofollow' })
 
+type Row = { id:number; name:string|null; email:string; location:string|null; postedJobs:number; isDisabled:boolean }
+
 const q = ref('')
 const { data, pending, refresh } = await useFetch('/api/admin/users', { key: 'admin-customers', query: computed(() => ({ role: 'customer', q: q.value || undefined })) })
-const rows = computed(() => ((data.value as any)?.users || []) as any[])
+const rows = computed(() => ((data.value as any)?.users || []) as Row[])
 const notice = ref('')
 const busy = ref<number | null>(null)
 const detail = ref<any>(null)
@@ -14,18 +17,27 @@ const detailLoading = ref(false)
 const createOpen = ref(false)
 const form = reactive({ name: '', email: '', phone: '', location: '', password: '' })
 
-async function createUser() {
-  busy.value = -1; notice.value = ''
-  try {
-    await $fetch('/api/admin/users', { method: 'POST', body: { ...form, role: 'customer' } })
-    createOpen.value = false; form.name=''; form.email=''; form.phone=''; form.location=''; form.password=''; await refresh()
-  } catch (e:any) { notice.value = e?.data?.statusMessage || 'Could not create customer.' }
-  finally { busy.value = null }
-}
-async function toggleDisabled(user: any) { busy.value = user.id; try { await $fetch(`/api/admin/users/${user.id}`, { method: 'PATCH', body: { isDisabled: !user.isDisabled } }); await refresh() } finally { busy.value = null } }
-async function impersonate(user: any) { busy.value = user.id; try { await $fetch('/api/admin/impersonate/start', { method: 'POST', body: { userId: user.id } }); await navigateTo('/active-jobs') } finally { busy.value = null } }
-async function saveName(user: any) { busy.value = user.id; try { await $fetch(`/api/admin/users/${user.id}`, { method: 'PATCH', body: { name: user.name, phone: user.phone, location: user.location } }); notice.value = 'Saved.'; await refresh() } finally { busy.value = null } }
+async function createUser() { busy.value = -1; notice.value = ''; try { await $fetch('/api/admin/users', { method: 'POST', body: { ...form, role: 'customer' } }); createOpen.value = false; form.name=''; form.email=''; form.phone=''; form.location=''; form.password=''; await refresh() } catch (e:any) { notice.value = e?.data?.statusMessage || 'Could not create customer.' } finally { busy.value = null } }
+async function toggleDisabled(user: Row) { busy.value = user.id; try { await $fetch(`/api/admin/users/${user.id}`, { method: 'PATCH', body: { isDisabled: !user.isDisabled } }); notice.value = user.isDisabled ? 'Customer enabled.' : 'Customer disabled.'; await refresh() } catch(e:any){ notice.value = e?.data?.statusMessage || 'Action failed.' } finally { busy.value = null } }
+async function impersonate(user: Row) { busy.value = user.id; try { await $fetch('/api/admin/impersonate/start', { method: 'POST', body: { userId: user.id } }); const { fetch } = useUserSession(); await fetch(); await navigateTo('/active-jobs', { external: true }) } catch(e:any){ notice.value = e?.data?.statusMessage || 'Could not impersonate.'; busy.value = null } }
 async function openDetail(id:number){ detailOpen.value=true; detailLoading.value=true; try { detail.value = await $fetch(`/api/admin/users/${id}/detail`) } finally { detailLoading.value=false } }
+
+function actions(user: Row) {
+  return [[
+    { label: 'View details', icon: 'i-lucide-eye', onSelect: () => openDetail(user.id) },
+    { label: user.isDisabled ? 'Enable' : 'Disable', icon: user.isDisabled ? 'i-lucide-check-circle' : 'i-lucide-ban', onSelect: () => toggleDisabled(user) },
+    { label: 'Impersonate', icon: 'i-lucide-user-round-search', onSelect: () => impersonate(user) },
+  ]]
+}
+
+const columns: TableColumn<Row>[] = [
+  { accessorKey: 'name', header: 'Name' },
+  { accessorKey: 'email', header: 'Email' },
+  { accessorKey: 'location', header: 'Location' },
+  { accessorKey: 'postedJobs', header: 'Jobs posted' },
+  { id: 'status', header: 'Status' },
+  { id: 'actions', header: '' },
+]
 </script>
 
 <template>
@@ -46,32 +58,24 @@ async function openDetail(id:number){ detailOpen.value=true; detailLoading.value
       <div class="mt-4"><UButton label="Create" :loading="busy===-1" @click="createUser" /></div>
     </UCard>
 
-    <UCard variant="outline">
-      <div class="mb-4 flex items-center gap-3"><UInput v-model="q" icon="i-lucide-search" placeholder="Search customers..." class="max-w-sm" /><span class="text-xs text-muted">{{ rows.length }} result(s)</span></div>
-      <div v-if="pending" class="space-y-2"><USkeleton v-for="n in 5" :key="n" class="h-10 w-full" /></div>
-      <div v-else-if="!rows.length" class="py-8 text-center text-sm text-muted">No customers found.</div>
-      <div v-else class="overflow-x-auto">
-        <table class="min-w-full text-sm">
-          <thead><tr class="border-b border-default text-left text-muted"><th class="p-2">Name</th><th class="p-2">Email</th><th class="p-2">Location</th><th class="p-2">Jobs posted</th><th class="p-2">Status</th><th class="p-2">Actions</th></tr></thead>
-          <tbody>
-            <tr v-for="user in rows" :key="user.id" class="border-b border-default align-top">
-              <td class="p-2"><UInput v-model="user.name" size="sm" /></td>
-              <td class="p-2 text-muted">{{ user.email }}</td>
-              <td class="p-2"><UInput v-model="user.location" size="sm" /></td>
-              <td class="p-2 text-muted">{{ user.postedJobs ?? 0 }}</td>
-              <td class="p-2"><UBadge :color="user.isDisabled ? 'error' : 'success'" variant="subtle" size="xs">{{ user.isDisabled ? 'Disabled' : 'Active' }}</UBadge></td>
-              <td class="p-2">
-                <div class="flex flex-wrap gap-2">
-                  <UButton size="xs" color="neutral" variant="outline" label="View" @click="openDetail(user.id)" />
-                  <UButton size="xs" color="neutral" variant="outline" label="Save" :loading="busy===user.id" @click="saveName(user)" />
-                  <UButton size="xs" :color="user.isDisabled ? 'success' : 'warning'" variant="soft" :label="user.isDisabled ? 'Enable' : 'Disable'" :loading="busy===user.id" @click="toggleDisabled(user)" />
-                  <UButton size="xs" color="primary" variant="soft" label="Impersonate" :loading="busy===user.id" @click="impersonate(user)" />
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <UCard variant="outline" :ui="{ body: 'p-0 sm:p-0' }">
+      <div class="border-b border-default p-4 flex items-center gap-3"><UInput v-model="q" icon="i-lucide-search" placeholder="Search customers..." class="max-w-sm" /><span class="text-xs text-muted">{{ rows.length }} result(s)</span></div>
+      <UTable :data="rows" :columns="columns" :loading="pending" :empty="'No customers found.'">
+        <template #name-cell="{ row }">
+          <span class="font-medium text-highlighted">{{ row.original.name || '—' }}</span>
+        </template>
+        <template #location-cell="{ row }">
+          <span class="text-muted">{{ row.original.location || '—' }}</span>
+        </template>
+        <template #status-cell="{ row }">
+          <UBadge :color="row.original.isDisabled ? 'error' : 'success'" variant="subtle" size="xs">{{ row.original.isDisabled ? 'Disabled' : 'Active' }}</UBadge>
+        </template>
+        <template #actions-cell="{ row }">
+          <UDropdownMenu :items="actions(row.original)">
+            <UButton color="neutral" variant="ghost" icon="i-lucide-ellipsis" :loading="busy===row.original.id" />
+          </UDropdownMenu>
+        </template>
+      </UTable>
     </UCard>
 
     <UModal v-model:open="detailOpen" title="Customer details">
