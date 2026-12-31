@@ -113,6 +113,21 @@ async function acceptQuote(quoteId: number) {
   }
 }
 
+function sortedQuotes(quotes: DashboardJob['quotes']) {
+  return [...(quotes || [])].sort((a, b) => {
+    if (a.status === 'accepted' && b.status !== 'accepted') return -1
+    if (b.status === 'accepted' && a.status !== 'accepted') return 1
+    return a.amount - b.amount
+  })
+}
+
+function isLowestQuote(quote: NonNullable<DashboardJob['quotes']>[number], quotes: DashboardJob['quotes']) {
+  const pending = (quotes || []).filter((q) => q.status === 'pending')
+  if (pending.length < 2) return false
+  const min = Math.min(...pending.map((q) => q.amount))
+  return quote.status === 'pending' && quote.amount === min
+}
+
 async function cancelJob(jobId: number) {
   actionBusyId.value = jobId
   actionNotice.value = null
@@ -380,25 +395,31 @@ function postedLabel(value: string): string {
             </div>
 
             <div v-if="props.showQuotes && job.quotes?.length" class="mt-4 space-y-2 rounded-lg border border-default bg-elevated/30 p-3">
-              <div class="flex items-center justify-between gap-2">
-                <p class="text-sm font-medium text-highlighted">Quotes ({{ job.quotes.length }})</p>
-                <p class="text-xs text-muted">Compare and choose the best fit</p>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm font-medium text-highlighted">Compare quotes ({{ job.quotes.length }})</p>
+                <p class="text-xs text-muted">Sorted by price · review and accept the best fit</p>
               </div>
               <div class="space-y-2">
-                <div v-for="(q, index) in job.quotes" :key="q.id" class="flex flex-col gap-2 rounded-md border border-default bg-default p-3 sm:flex-row sm:items-center sm:justify-between" :class="index === 0 && job.quotes.length > 1 ? 'ring-1 ring-inset ring-primary/20' : ''">
+                <div
+                  v-for="q in sortedQuotes(job.quotes)"
+                  :key="q.id"
+                  class="flex flex-col gap-2 rounded-md border border-default bg-default p-3 sm:flex-row sm:items-center sm:justify-between"
+                  :class="q.status === 'accepted' ? 'ring-1 ring-inset ring-success/30' : (isLowestQuote(q, job.quotes) ? 'ring-1 ring-inset ring-primary/20' : '')"
+                >
                   <div class="min-w-0">
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                       <p class="truncate text-sm font-medium text-highlighted">{{ q.businessName || q.proName || 'Pro' }}</p>
-                      <UBadge v-if="index === 0 && job.quotes.length > 1" color="primary" variant="subtle" size="xs">New</UBadge>
+                      <UBadge v-if="q.status === 'accepted'" color="success" variant="subtle" size="xs">Accepted</UBadge>
+                      <UBadge v-else-if="isLowestQuote(q, job.quotes)" color="primary" variant="subtle" size="xs">Lowest</UBadge>
                     </div>
                     <p class="text-xs text-muted">{{ q.proName || 'Business owner' }} · {{ new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(q.createdAt)) }}</p>
                   </div>
-                  <div class="flex flex-wrap items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2 sm:justify-end">
                     <UBadge color="neutral" variant="subtle" class="capitalize">{{ q.status }}</UBadge>
                     <p class="text-sm font-semibold text-highlighted">{{ formatMoney(q.amount) }}</p>
                     <UButton
                       v-if="props.allowAcceptQuote && q.status === 'pending'"
-                      label="Accept"
+                      label="Accept quote"
                       size="xs"
                       color="primary"
                       :loading="acceptingQuoteId === q.id"
