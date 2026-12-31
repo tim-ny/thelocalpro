@@ -7,6 +7,7 @@ const links = [
   { label: 'Customers', to: '/admin/customers', icon: 'i-lucide-users' },
   { label: 'Pros', to: '/admin/pros', icon: 'i-lucide-hammer' },
   { label: 'Jobs', to: '/admin/jobs', icon: 'i-lucide-briefcase' },
+  { label: 'Reviews', to: '/admin/reviews', icon: 'i-lucide-star' },
   { label: 'Categories', to: '/admin/categories', icon: 'i-lucide-folders' },
   { label: 'Locations', to: '/admin/locations', icon: 'i-lucide-map-pin' },
   { label: 'Settings', to: '/admin/settings', icon: 'i-lucide-settings' },
