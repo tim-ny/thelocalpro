@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { useDb } from '../../db'
 import { supportTickets } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
+import { enforceRateLimit } from '../../utils/rate-limit'
 
 const schema = z.object({
   category: z.enum(['general', 'dispute', 'billing', 'safety', 'verification']).default('general'),
@@ -13,6 +14,7 @@ const schema = z.object({
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
   const userId = asUserId(session.user.id)
+  await enforceRateLimit(event, 'support-ticket-create', String(userId), 10, 60 * 60)
   const parsed = schema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Please provide a subject and message.' })
   const db = useDb()
