@@ -2,6 +2,7 @@
   <UApp>
     <AppSplash />
     <NuxtRouteAnnouncer />
+    <ImpersonationBar />
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>

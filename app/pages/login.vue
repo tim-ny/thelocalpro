@@ -65,6 +65,7 @@ function getFetchErrorMessage(error: unknown, fallback: string): string {
 }
 
 function dashboardForRole(role?: string): string {
+  if (role === 'admin') return '/admin'
   return role === 'business' ? '/pro/onboarding' : '/active-jobs'
 }
 
@@ -76,6 +77,7 @@ function safeRedirectTo(role?: string): string {
     !redirectTo.startsWith('//')
   ) {
     // Don't send a pro to a customer-only path or vice versa.
+    if (role === 'admin') return redirectTo.startsWith('/admin') ? redirectTo : '/admin'
     if (role === 'business' && redirectTo.startsWith('/active-jobs'))
       return '/pro/onboarding'
     if (role !== 'business' && redirectTo.startsWith('/pro'))

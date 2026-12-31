@@ -18,7 +18,7 @@ import {
  * Laravel-style naming: incrementing IDs, snake_case columns, and concise table names.
  */
 
-export const userRoleEnum = pgEnum('user_role', ['customer', 'business'])
+export const userRoleEnum = pgEnum('user_role', ['customer', 'business', 'admin'])
 export const jobStatusEnum = pgEnum('job_status', ['active', 'quoted', 'in_progress', 'completed', 'cancelled'])
 export const quoteStatusEnum = pgEnum('quote_status', ['pending', 'accepted', 'declined', 'withdrawn'])
 export const verificationChannelEnum = pgEnum('verification_channel', ['email', 'phone'])
@@ -160,6 +160,7 @@ export const businesses = pgTable(
     verificationStatus: varchar('verification_status', { length: 20 }).notNull().default('unverified'),
     verificationNote: text('verification_note'),
     backgroundCheckStatus: varchar('background_check_status', { length: 20 }).notNull().default('not_started'),
+    isDisabled: boolean('is_disabled').notNull().default(false),
     onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
     plan: spPlanEnum('plan').notNull().default('free'),
     promotedUntil: timestamp('promoted_until', { withTimezone: true }),
@@ -205,6 +206,7 @@ export const jobs = pgTable(
     budgetMax: integer('budget_max'),
     preferredTiming: varchar('preferred_timing', { length: 50 }),
     status: jobStatusEnum('status').notNull().default('active'),
+    isDisabled: boolean('is_disabled').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
