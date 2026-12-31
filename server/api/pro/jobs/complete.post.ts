@@ -14,22 +14,30 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const [row] = await db
-    .select({ jobId: jobs.id, jobStatus: jobs.status, jobTitle: jobs.title, customerId: jobs.userId, quoteStatus: quotes.status })
+    .select({ jobId: jobs.id, jobStatus: jobs.status, jobTitle: jobs.title, customerId: jobs.userId, quoteStatus: quotes.status, customerCompletedAt: jobs.customerCompletedAt, proCompletedAt: jobs.proCompletedAt })
     .from(jobs)
     .innerJoin(quotes, and(eq(quotes.jobId, jobs.id), eq(quotes.proId, userId)))
     .where(eq(jobs.id, parsed.data.jobId))
     .limit(1)
 
   if (!row) throw createError({ statusCode: 404, statusMessage: 'Job not found.' })
-  if (row.quoteStatus !== 'accepted' || row.jobStatus !== 'in_progress') {
+  if (row.quoteStatus !== 'accepted' || (row.jobStatus !== 'in_progress' && row.jobStatus !== 'completed')) {
     throw createError({ statusCode: 409, statusMessage: 'Only accepted in-progress jobs can be marked completed.' })
   }
+  if (row.customerCompletedAt && row.proCompletedAt) return { ok: true, status: 'completed' }
 
-  await db.update(jobs).set({ status: 'completed' }).where(and(eq(jobs.id, row.jobId), eq(jobs.status, 'in_progress')))
-
-  await createNotification({ userId: row.customerId, type: 'job_completed', title: 'Job marked completed', body: `“${row.jobTitle}” was marked completed by the pro.`, href: '/in-progress-jobs' }).catch(() => null)
+  const now = new Date()
+  const bothDone = Boolean(row.customerCompletedAt)
+  await db.update(jobs).set({ proCompletedAt: now, ...(bothDone ? { status: 'completed' as const } : {}) }).where(eq(jobs.id, row.jobId))
 
   const { recordJobEvent } = await import('../../../utils/job-events')
-  await recordJobEvent({ jobId: row.jobId, actorUserId: userId, type: 'job_completed', fromStatus: row.jobStatus, toStatus: 'completed', note: 'Job marked completed by pro' })
-  return { ok: true }
+  if (bothDone) {
+    await createNotification({ userId: row.customerId, type: 'job_completed', title: 'Job completed', body: `"${row.jobTitle}" is now completed by both parties. You can leave a rating.`, href: '/in-progress-jobs' }).catch(() => null)
+    await recordJobEvent({ jobId: row.jobId, actorUserId: userId, type: 'job_completed', fromStatus: row.jobStatus, toStatus: 'completed', note: 'Pro confirmed completion (both parties confirmed)' })
+    return { ok: true, status: 'completed' }
+  }
+
+  await createNotification({ userId: row.customerId, type: 'job_completion_requested', title: 'Completion confirmation requested', body: `The pro marked "${row.jobTitle}" as completed. Confirm completion to finalize the job.`, href: '/in-progress-jobs' }).catch(() => null)
+  await recordJobEvent({ jobId: row.jobId, actorUserId: userId, type: 'job_completion_requested', fromStatus: row.jobStatus, toStatus: row.jobStatus, note: 'Pro confirmed completion; waiting for customer confirmation' })
+  return { ok: true, status: 'waiting_for_customer' }
 })

@@ -17,6 +17,7 @@ const props = withDefaults(
     allowCancel?: boolean
     allowComplete?: boolean
     allowReview?: boolean
+    allowCustomerReview?: boolean
     statusActionScope?: 'customer' | 'pro'
   }>(),
   {
@@ -31,6 +32,7 @@ const props = withDefaults(
     allowCancel: false,
     allowComplete: false,
     allowReview: false,
+    allowCustomerReview: false,
     statusActionScope: 'customer',
   },
 )
@@ -40,10 +42,12 @@ const acceptNotice = ref<{ quoteId: number; color: 'success' | 'error'; title: s
 const actionBusyId = ref<number | null>(null)
 const actionNotice = ref<{ jobId: number; color: 'success' | 'error'; title: string } | null>(null)
 const reviewOpenJobId = ref<number | null>(null)
+const reviewMode = ref<'pro' | 'customer'>('pro')
 const reviewRating = ref<number>(5)
 const reviewComment = ref('')
 const reviewBusy = ref(false)
 const reviewedJobIds = ref<Set<number>>(new Set())
+const reviewedCustomerJobIds = ref<Set<number>>(new Set())
 const timelineJobId = ref<number | null>(null)
 const timeline = ref<Record<number, Array<{id:number; type:string; fromStatus:string|null; toStatus:string|null; note:string|null; createdAt:string; actorName:string|null}>>>({})
 const timelineLoading = ref<number | null>(null)
@@ -63,8 +67,9 @@ async function toggleTimeline(jobId: number) {
   }
 }
 
-function openReview(jobId: number) {
+function openReview(jobId: number, mode: 'pro' | 'customer' = 'pro') {
   reviewOpenJobId.value = jobId
+  reviewMode.value = mode
   reviewRating.value = 5
   reviewComment.value = ''
   actionNotice.value = null
@@ -74,9 +79,11 @@ async function submitReview(jobId: number) {
   reviewBusy.value = true
   actionNotice.value = null
   try {
-    await $fetch('/api/reviews', { method: 'POST', body: { jobId, rating: reviewRating.value, comment: reviewComment.value } })
-    actionNotice.value = { jobId, color: 'success', title: 'Review submitted. Thank you!' }
-    reviewedJobIds.value = new Set([...reviewedJobIds.value, jobId])
+    const endpoint = reviewMode.value === 'customer' ? '/api/reviews/customer' : '/api/reviews'
+    await $fetch(endpoint, { method: 'POST', body: { jobId, rating: reviewRating.value, comment: reviewComment.value } })
+    actionNotice.value = { jobId, color: 'success', title: reviewMode.value === 'customer' ? 'Customer review submitted.' : 'Review submitted. Thank you!' }
+    if (reviewMode.value === 'customer') reviewedCustomerJobIds.value = new Set([...reviewedCustomerJobIds.value, jobId])
+    else reviewedJobIds.value = new Set([...reviewedJobIds.value, jobId])
     reviewOpenJobId.value = null
   } catch (e: unknown) {
     const err = e as { data?: { statusMessage?: string }; message?: string }
@@ -126,8 +133,12 @@ async function completeJob(jobId: number) {
   actionNotice.value = null
   try {
     const endpoint = props.statusActionScope === 'pro' ? '/api/pro/jobs/complete' : '/api/jobs/complete'
-    await $fetch(endpoint, { method: 'POST', body: { jobId } })
-    actionNotice.value = { jobId, color: 'success', title: 'Job marked as completed.' }
+    const res = await $fetch<{ ok: boolean; status?: string }>(endpoint, { method: 'POST', body: { jobId } })
+    actionNotice.value = {
+      jobId,
+      color: 'success',
+      title: res?.status === 'completed' ? 'Job completed by both parties.' : 'Completion confirmed. Waiting for the other party to confirm.',
+    }
     await refreshScope()
   } catch (e: unknown) {
     const err = e as { data?: { statusMessage?: string }; message?: string }
@@ -452,7 +463,7 @@ function postedLabel(value: string): string {
               </li>
             </ul>
 
-            <div v-if="(props.allowCancel && ['active','quoted'].includes(job.status)) || (props.allowComplete && job.status === 'in_progress') || (props.allowReview && job.status === 'completed')" class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-4">
+            <div v-if="(props.allowCancel && ['active','quoted'].includes(job.status)) || (props.allowComplete && job.status === 'in_progress') || (props.allowReview && job.status === 'completed') || (props.allowCustomerReview && job.status === 'completed')" class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-4">
               <UButton
                 v-if="props.allowCancel && ['active','quoted'].includes(job.status)"
                 label="Cancel job"
@@ -480,15 +491,25 @@ function postedLabel(value: string): string {
                 color="primary"
                 variant="outline"
                 icon="i-lucide-star"
-                @click="openReview(job.id)"
+                @click="openReview(job.id, 'pro')"
               />
               <UBadge v-else-if="props.allowReview && job.status === 'completed' && reviewedJobIds.has(job.id)" color="success" variant="subtle" size="xs">Reviewed</UBadge>
+              <UButton
+                v-if="props.allowCustomerReview && job.status === 'completed' && !reviewedCustomerJobIds.has(job.id)"
+                label="Rate customer"
+                size="xs"
+                color="primary"
+                variant="outline"
+                icon="i-lucide-star"
+                @click="openReview(job.id, 'customer')"
+              />
+              <UBadge v-else-if="props.allowCustomerReview && job.status === 'completed' && reviewedCustomerJobIds.has(job.id)" color="success" variant="subtle" size="xs">Customer rated</UBadge>
               <UButton size="xs" color="neutral" variant="ghost" :label="timelineJobId === job.id ? 'Hide timeline' : 'Timeline'" icon="i-lucide-history" @click="toggleTimeline(job.id)" />
               <NuxtLink :to="`/support?category=dispute&jobId=${job.id}&subject=${encodeURIComponent('Issue with job: ' + job.title)}`" class="text-xs text-muted underline-offset-2 hover:underline">Report issue</NuxtLink>
             </div>
 
-            <div v-if="props.allowReview && reviewOpenJobId === job.id" class="mt-3 space-y-3 rounded-lg border border-default bg-elevated/30 p-3">
-              <p class="text-sm font-medium text-highlighted">Rate this job</p>
+            <div v-if="(props.allowReview || props.allowCustomerReview) && reviewOpenJobId === job.id" class="mt-3 space-y-3 rounded-lg border border-default bg-elevated/30 p-3">
+              <p class="text-sm font-medium text-highlighted">{{ reviewMode === 'customer' ? 'Rate this customer' : 'Rate this job' }}</p>
               <div class="flex flex-wrap gap-2">
                 <UButton v-for="n in 5" :key="n" :label="String(n)" size="xs" :color="reviewRating >= n ? 'primary' : 'neutral'" :variant="reviewRating >= n ? 'soft' : 'outline'" @click="reviewRating = n" />
               </div>

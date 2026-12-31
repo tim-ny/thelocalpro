@@ -15,18 +15,29 @@ export default defineEventHandler(async (event) => {
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid job.' })
 
   const db = useDb()
-  const [job] = await db.select({ id: jobs.id, userId: jobs.userId, status: jobs.status, title: jobs.title }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
+  const [job] = await db.select({ id: jobs.id, userId: jobs.userId, status: jobs.status, title: jobs.title, customerCompletedAt: jobs.customerCompletedAt, proCompletedAt: jobs.proCompletedAt }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
   if (!job || job.userId !== userId) throw createError({ statusCode: 404, statusMessage: 'Job not found.' })
-  if (job.status !== 'in_progress') throw createError({ statusCode: 409, statusMessage: 'Only in-progress jobs can be marked completed.' })
+  if (job.status !== 'in_progress' && job.status !== 'completed') throw createError({ statusCode: 409, statusMessage: 'Only in-progress jobs can be marked completed.' })
+  if (job.customerCompletedAt && job.proCompletedAt) return { ok: true, status: 'completed' }
 
-  await db.update(jobs).set({ status: 'completed' }).where(and(eq(jobs.id, job.id), eq(jobs.status, 'in_progress')))
+  const now = new Date()
+  const bothDone = Boolean(job.proCompletedAt)
+  await db.update(jobs).set({ customerCompletedAt: now, ...(bothDone ? { status: 'completed' as const } : {}) }).where(eq(jobs.id, job.id))
 
   const accepted = await db.select({ proId: quotes.proId }).from(quotes).where(and(eq(quotes.jobId, job.id), eq(quotes.status, 'accepted')))
-  for (const q of accepted) {
-    await createNotification({ userId: q.proId, type: 'job_completed', title: 'Job marked completed', body: `“${job.title}” was marked completed.`, href: '/pro/in-progress' }).catch(() => null)
+  const { recordJobEvent } = await import('../../utils/job-events')
+
+  if (bothDone) {
+    for (const q of accepted) {
+      await createNotification({ userId: q.proId, type: 'job_completed', title: 'Job completed', body: `"${job.title}" is now completed by both parties. You can leave a rating.`, href: '/pro/in-progress' }).catch(() => null)
+    }
+    await recordJobEvent({ jobId: job.id, actorUserId: userId, type: 'job_completed', fromStatus: job.status, toStatus: 'completed', note: 'Customer confirmed completion (both parties confirmed)' })
+    return { ok: true, status: 'completed' }
   }
 
-  const { recordJobEvent } = await import('../../utils/job-events')
-  await recordJobEvent({ jobId: job.id, actorUserId: userId, type: "job_completed", fromStatus: job.status, toStatus: "completed", note: 'Job marked completed by customer' })
-  return { ok: true }
+  for (const q of accepted) {
+    await createNotification({ userId: q.proId, type: 'job_completion_requested', title: 'Completion confirmation requested', body: `Customer marked "${job.title}" as completed. Confirm completion to finalize the job.`, href: '/pro/in-progress' }).catch(() => null)
+  }
+  await recordJobEvent({ jobId: job.id, actorUserId: userId, type: 'job_completion_requested', fromStatus: job.status, toStatus: job.status, note: 'Customer confirmed completion; waiting for pro confirmation' })
+  return { ok: true, status: 'waiting_for_pro' }
 })

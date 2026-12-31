@@ -35,7 +35,9 @@ export default defineEventHandler(async (event) => {
     const matched = await db
       .select({
         id: jobs.id, title: jobs.title, category: jobs.category, description: jobs.description, location: jobs.location,
-        budgetMin: jobs.budgetMin, budgetMax: jobs.budgetMax, preferredTiming: jobs.preferredTiming, status: jobs.status, createdAt: jobs.createdAt, updatedAt: jobs.updatedAt,
+        budgetMin: jobs.budgetMin, budgetMax: jobs.budgetMax, preferredTiming: jobs.preferredTiming, status: jobs.status,
+        customerCompletedAt: jobs.customerCompletedAt, proCompletedAt: jobs.proCompletedAt,
+        createdAt: jobs.createdAt, updatedAt: jobs.updatedAt,
         distanceKm: jobMatches.distanceKm, score: jobMatches.score,
       })
       .from(jobMatches)

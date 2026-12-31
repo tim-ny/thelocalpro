@@ -209,6 +209,8 @@ export const jobs = pgTable(
     isDisabled: boolean('is_disabled').notNull().default(false),
     requestedProUserId: integer('requested_pro_user_id').references(() => users.id, { onDelete: 'set null' }),
     requestedBusinessId: integer('requested_business_id').references(() => businesses.id, { onDelete: 'set null' }),
+    customerCompletedAt: timestamp('customer_completed_at', { withTimezone: true }),
+    proCompletedAt: timestamp('pro_completed_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -422,6 +424,24 @@ export const notifications = pgTable(
   },
   (table) => [
     index('notifications_user_id_read_at_created_at_index').on(table.userId, table.readAt, table.createdAt),
+  ],
+)
+
+export const customerReviews = pgTable(
+  'customer_reviews',
+  {
+    id: serial('id').primaryKey(),
+    jobId: integer('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }).unique(),
+    proId: integer('pro_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    customerId: integer('customer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    rating: integer('rating').notNull(),
+    comment: text('comment'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index('customer_reviews_customer_id_created_at_index').on(table.customerId, table.createdAt),
+    index('customer_reviews_pro_id_created_at_index').on(table.proId, table.createdAt),
   ],
 )
 

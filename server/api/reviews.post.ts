@@ -18,9 +18,9 @@ export default defineEventHandler(async (event) => {
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid review.' })
 
   const db = useDb()
-  const [job] = await db.select({ id: jobs.id, userId: jobs.userId, status: jobs.status }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
+  const [job] = await db.select({ id: jobs.id, userId: jobs.userId, status: jobs.status, customerCompletedAt: jobs.customerCompletedAt, proCompletedAt: jobs.proCompletedAt }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
   if (!job || job.userId !== userId) throw createError({ statusCode: 404, statusMessage: 'Job not found.' })
-  if (job.status !== 'completed') throw createError({ statusCode: 409, statusMessage: 'You can only review completed jobs.' })
+  if (job.status !== 'completed' || !job.customerCompletedAt || !job.proCompletedAt) throw createError({ statusCode: 409, statusMessage: 'You can only review jobs completed by both parties.' })
 
   const [acceptedQuote] = await db.select({ proId: quotes.proId }).from(quotes).where(and(eq(quotes.jobId, job.id), eq(quotes.status, 'accepted'))).limit(1)
   if (!acceptedQuote) throw createError({ statusCode: 409, statusMessage: 'No accepted pro found for this job.' })
