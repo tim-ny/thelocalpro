@@ -26,3 +26,6 @@ logs
 # local uploads
 public/uploads/
 .data/
+
+# local planning
+pending.md
