@@ -2,6 +2,8 @@
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 
 const props = withDefaults(defineProps<{ mode?: 'onboarding' | 'settings'; createNew?: boolean }>(), { mode: 'onboarding', createNew: false })
+const nuxtApp = useNuxtApp() as any
+const { fetch: refreshSession } = useUserSession()
 
 type LocationOption = { id: number; name: string; town?: string | null; region?: string | null; postcode?: string | null; latitude?: string; longitude?: string }
 type ServiceOption = { id: number; name: string }
@@ -98,13 +100,23 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
   try {
     const activeId = !props.createNew ? (data.value as any)?.activeBusinessId : undefined
     await $fetch('/api/pro/onboarding', { method: 'POST', body: { ...state, ...(activeId ? { businessId: activeId } : {}) } })
-    await refreshNuxtData('pro-onboarding-check')
-    await refreshNuxtData('pro-profile-settings')
+
+    nuxtApp._proAuthChecked = true
+    nuxtApp._proOnboardingComplete = true
+    nuxtApp._proProfileFetchFailed = false
+    await refreshSession().catch(() => {})
+
+    await Promise.all([
+      refreshNuxtData('pro-onboarding-check'),
+      refreshNuxtData('pro-profile-settings'),
+      refreshNuxtData('pro-dashboard'),
+    ])
+
     if (props.mode === 'settings' && !props.createNew) {
       notice.value = { color: 'success', title: 'Business profile updated', description: 'Your changes have been saved.' }
-      await refreshNuxtData('pro-dashboard')
     } else {
-      await navigateTo('/pro/jobs')
+      notice.value = { color: 'success', title: 'Business profile saved', description: 'Redirecting to your dashboard…' }
+      await navigateTo('/pro/jobs', { replace: true })
     }
   } catch (e: unknown) {
     const err = e as { data?: { statusMessage?: string }; message?: string }
