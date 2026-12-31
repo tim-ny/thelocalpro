@@ -14,11 +14,16 @@ const schema = z.object({
 export default defineEventHandler(async (event) => {
   const parsed = schema.safeParse(getQuery(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid query.' })
-  const { q, category, verifiedOnly, minRating, limit } = parsed.data
+  const { q, location, category, verifiedOnly, minRating, limit } = parsed.data
   const db = useDb()
 
+  const hasFilter = Boolean(q || location || category || verifiedOnly || minRating > 0)
+  if (!hasFilter) return { businesses: [] }
+
   const conditions = []
-  if (q) conditions.push(or(ilike(businesses.businessName, `%${q}%`), ilike(businesses.location, `%${q}%`), ilike(businesses.description, `%${q}%`)))
+  const qParts = [q, location].filter(Boolean)
+  if (q) conditions.push(or(ilike(businesses.businessName, `%${q}%`), ilike(businesses.description, `%${q}%`), ilike(workCategories.name, `%${q}%`)))
+  if (location) conditions.push(ilike(businesses.location, `%${location}%`))
   if (category) conditions.push(eq(workCategories.slug, category))
   if (verifiedOnly) conditions.push(eq(businesses.verificationStatus, 'verified'))
 

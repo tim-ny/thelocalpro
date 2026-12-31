@@ -184,10 +184,15 @@ function resetFilters() {
   onlyFast.value = false
 }
 
-const { data: realData } = await useFetch<{ businesses: Array<{ id: number; name: string; description: string | null; location: string | null; logo: string | null; category: string | null; categorySlug: string | null; verificationStatus: string | null; avgRating: number | null; reviewCount: number; completedJobs: number }> }>('/api/businesses', {
-  query: computed(() => ({ q: query.value || undefined, category: category.value !== 'all' ? category.value : undefined })),
+const hasSearchFilters = computed(() => Boolean(query.value.trim() || location.value.trim() || category.value !== 'all' || onlyAvailable.value || onlyFast.value))
+const { data: realData, status: realStatus } = await useFetch<{ businesses: Array<{ id: number; name: string; description: string | null; location: string | null; logo: string | null; category: string | null; categorySlug: string | null; verificationStatus: string | null; avgRating: number | null; reviewCount: number; completedJobs: number; userId?: number }> }>('/api/businesses', {
+  query: computed(() => ({
+    q: query.value.trim() || undefined,
+    location: location.value.trim() || undefined,
+    category: category.value !== 'all' ? category.value : undefined,
+  })),
 })
-const realBusinesses = computed(() => realData.value?.businesses ?? [])
+const realBusinesses = computed(() => hasSearchFilters.value ? (realData.value?.businesses ?? []) : [])
 const { data: savedData, refresh: refreshSaved } = await useFetch<{ ids: number[] }>('/api/saved/ids', { default: () => ({ ids: [] }) })
 const savedIds = computed(() => new Set(savedData.value?.ids ?? []))
 const saving = ref<number | null>(null)
@@ -204,15 +209,26 @@ async function savePro(businessId: number) {
 
 <template>
   <div class="border-b border-default bg-default">
-    <UContainer v-if="realBusinesses.length" class="max-w-7xl py-8 sm:py-10">
+    <UContainer class="max-w-7xl py-8 sm:py-10">
       <div class="flex items-end justify-between gap-4">
         <div>
           <p class="text-sm font-semibold text-primary">Live on LocalPro</p>
           <h2 class="mt-1 text-2xl font-bold tracking-tight text-highlighted">Pros on LocalPro</h2>
-          <p class="mt-2 text-sm text-muted">Real onboarded businesses. Filter by category or search to narrow results.</p>
+          <p class="mt-2 text-sm text-muted">Search by service, trade, or location to find matching pros.</p>
         </div>
       </div>
-      <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+
+      <div v-if="!hasSearchFilters" class="mt-6 rounded-xl border border-dashed border-default bg-muted/10 p-6 text-center">
+        <UIcon name="i-lucide-search" class="mx-auto size-8 text-muted" aria-hidden="true" />
+        <p class="mt-3 text-sm font-medium text-highlighted">Search to see matching pros</p>
+        <p class="mt-1 text-sm text-muted">Enter a service, location, or choose a trade filter to show relevant professionals.</p>
+      </div>
+
+      <div v-else-if="realStatus === 'pending'" class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <USkeleton v-for="n in 6" :key="n" class="h-44 w-full rounded-xl" />
+      </div>
+
+      <div v-else-if="realBusinesses.length" class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <UCard v-for="biz in realBusinesses" :key="biz.id" variant="outline" :ui="{ body: 'p-4 sm:p-5' }">
           <div class="flex items-start gap-3">
             <UAvatar :src="biz.logo || undefined" :alt="biz.name" size="md" />
@@ -228,12 +244,22 @@ async function savePro(businessId: number) {
             <span>· {{ biz.completedJobs || 0 }} completed</span>
             <UBadge v-if="biz.verificationStatus === 'verified'" color="success" variant="subtle" size="xs">Verified</UBadge>
           </div>
-          <div class="mt-4 flex items-center gap-2">
+          <div class="mt-4 flex flex-wrap items-center gap-2">
             <UButton :to="`/pros/${biz.id}`" size="xs" color="primary" variant="soft" label="View profile" />
-            <UButton size="xs" :color="savedIds.has(biz.id) ? 'primary' : 'neutral'" variant="outline" icon="i-lucide-heart" :label="savedIds.has(biz.id) ? 'Saved' : 'Save'" :loading="saving === biz.id" @click="savePro(biz.id)" />
+            <UButton :to="`/post-job?requestedBusinessId=${biz.id}&category=${biz.categorySlug || ''}`" size="xs" color="neutral" variant="outline" label="Request quote" icon="i-lucide-file-text" />
+            <UButton size="xs" :color="savedIds.has(biz.id) ? 'primary' : 'neutral'" variant="ghost" icon="i-lucide-heart" :label="savedIds.has(biz.id) ? 'Saved' : 'Save'" :loading="saving === biz.id" @click="savePro(biz.id)" />
           </div>
         </UCard>
       </div>
+
+      <UEmpty
+        v-else
+        class="mt-6"
+        icon="i-lucide-search-x"
+        title="No matching pros found"
+        description="Try a different service, location, or trade filter."
+        :actions="[{ label: 'Clear filters', color: 'neutral', variant: 'subtle', onClick: resetFilters }]"
+      />
     </UContainer>
     <!-- Top Architectural Header & Filter Bar -->
     <section class="relative overflow-hidden border-b border-default">
