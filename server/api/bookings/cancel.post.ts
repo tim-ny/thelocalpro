@@ -4,12 +4,14 @@ import { useDb } from '../../db'
 import { bookings } from '../../db/schema'
 import { asUserId } from '../../utils/verification'
 import { createNotification } from '../../utils/notifications'
+import { enforceRateLimit } from '../../utils/rate-limit'
 
 const schema = z.object({ bookingId: z.coerce.number().int().positive() })
 
 export default defineEventHandler(async (event) => {
   const session = await requireUserSession(event)
   const userId = asUserId(session.user.id)
+  await enforceRateLimit(event, 'booking-cancel', String(userId), 30, 60 * 60)
   const parsed = schema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid booking.' })
   const db = useDb()

@@ -5,6 +5,7 @@ import { jobs, messages, quotes } from '../../db/schema'
 import { requireBusinessSession } from '../../utils/business-access'
 import { createNotification } from '../../utils/notifications'
 import { publishInboxEvent } from '../../utils/inbox-ws'
+import { enforceRateLimit } from '../../utils/rate-limit'
 
 const schema = z.object({
   jobId: z.coerce.number().int().positive(),
@@ -16,6 +17,7 @@ const schema = z.object({
 
 export default defineEventHandler(async (event) => {
   const { userId } = await requireBusinessSession(event, 'manage_jobs')
+  await enforceRateLimit(event, 'pro-quote-create', String(userId), 30, 60 * 60)
   const parsed = schema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid quote details.' })
 

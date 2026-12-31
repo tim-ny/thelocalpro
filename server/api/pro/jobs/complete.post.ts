@@ -4,11 +4,13 @@ import { useDb } from '../../../db'
 import { jobs, quotes } from '../../../db/schema'
 import { requireBusinessSession } from '../../../utils/business-access'
 import { createNotification } from '../../../utils/notifications'
+import { enforceRateLimit } from '../../../utils/rate-limit'
 
 const schema = z.object({ jobId: z.coerce.number().int().positive() })
 
 export default defineEventHandler(async (event) => {
   const { userId } = await requireBusinessSession(event, 'manage_jobs')
+  await enforceRateLimit(event, 'pro-job-complete', String(userId), 30, 60 * 60)
   const parsed = schema.safeParse(await readBody(event))
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid job.' })
 
