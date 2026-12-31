@@ -9,7 +9,6 @@ const links = [
   { label: 'Pros', to: '/admin/pros', icon: 'i-lucide-hammer' },
   { label: 'Jobs', to: '/admin/jobs', icon: 'i-lucide-briefcase' },
   { label: 'Categories', to: '/admin/categories', icon: 'i-lucide-folders' },
-  { label: 'Services', to: '/admin/services', icon: 'i-lucide-wrench' },
   { label: 'Locations', to: '/admin/locations', icon: 'i-lucide-map-pin' },
   { label: 'Settings', to: '/admin/settings', icon: 'i-lucide-settings' },
 ]

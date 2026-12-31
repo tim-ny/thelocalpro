@@ -76,7 +76,7 @@ export async function matchJobRecordToBusinesses(job: JobForMatch) {
   if (job.specialization) {
     const [service] = await db.select({ id: workServices.id })
       .from(workServices)
-      .where(and(eq(workServices.categoryId, category.id), eq(workServices.slug, job.specialization), eq(workServices.isActive, true)))
+      .where(and(eq(workServices.categoryId, category.id), eq(workServices.slug, job.specialization), eq(workServices.isActive, true), eq(workServices.isDisabled, false)))
       .limit(1)
     if (!service) return { matched: 0 }
     requiredServiceId = service.id

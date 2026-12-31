@@ -4,4 +4,4 @@ import { requireAdminSession } from '../../../utils/admin'
 import { useDb } from '../../../db'
 import { workCategories } from '../../../db/schema'
 const schema = z.object({ name:z.string().trim().min(1).max(80).optional(), slug:z.string().trim().min(1).max(100).optional(), sortOrder:z.coerce.number().int().optional(), isDisabled:z.boolean().optional() })
-export default defineEventHandler(async (event) => { await requireAdminSession(event); const id=Number(getRouterParam(event,'id')); const body=schema.parse(await readBody(event)); const db=useDb(); await db.update(workCategories).set({...body, updatedAt:new Date()}).where(eq(workCategories.id,id)); return {ok:true} })
+export default defineEventHandler(async (event) => { await requireAdminSession(event); const id=Number(getRouterParam(event,'id')); const body=schema.parse(await readBody(event)); const db=useDb(); const patch:any = {...body, updatedAt:new Date()}; if (typeof body.isDisabled === 'boolean') patch.isActive = !body.isDisabled; await db.update(workCategories).set(patch).where(eq(workCategories.id,id)); return {ok:true} })
