@@ -3,7 +3,7 @@ import type { TableColumn } from '#ui/types'
 definePageMeta({ layout: 'admin', middleware: 'admin-auth' })
 useSeoMeta({ title: 'Admin - Jobs', robots: 'noindex, nofollow' })
 
-type Row = { id:number; title:string; status:string; location:string|null; category:string|null; customerName:string|null; customerEmail:string|null; isDisabled:boolean }
+type Row = { id:number; title:string; status:string; location:string|null; category:string|null; customerName:string|null; customerEmail:string|null; isDisabled:boolean; assignedPro?: { proName:string|null; proEmail:string; businessName:string|null } | null }
 const q = ref('')
 const { data, pending, refresh } = await useFetch('/api/admin/jobs', { key:'admin-jobs', query: computed(() => ({ q: q.value || undefined })) })
 const rows = computed(() => ((data.value as any)?.jobs || []) as Row[])
@@ -22,7 +22,8 @@ function actions(job: Row) {
 
 const columns: TableColumn<Row>[] = [
   { accessorKey: 'title', header: 'Title' },
-  { accessorKey: 'customerName', header: 'Customer' },
+  { accessorKey: 'customerName', header: 'Posted by' },
+  { id: 'assignedPro', header: 'Assigned pro' },
   { accessorKey: 'status', header: 'Status' },
   { accessorKey: 'location', header: 'Location' },
   { id: 'state', header: 'State' },
@@ -36,7 +37,19 @@ const columns: TableColumn<Row>[] = [
       <div class="border-b border-default p-4"><UInput v-model="q" icon="i-lucide-search" placeholder="Search jobs..." class="max-w-sm" /></div>
       <UTable :data="rows" :columns="columns" :loading="pending" :empty="'No jobs found.'">
         <template #title-cell="{ row }"><span class="font-medium text-highlighted">{{ row.original.title }}</span></template>
-        <template #customerName-cell="{ row }"><span class="text-muted">{{ row.original.customerName || row.original.customerEmail || '—' }}</span></template>
+        <template #customerName-cell="{ row }">
+          <div class="min-w-0">
+            <p class="text-sm text-highlighted truncate">{{ row.original.customerName || '—' }}</p>
+            <p class="text-xs text-muted truncate">{{ row.original.customerEmail || '' }}</p>
+          </div>
+        </template>
+        <template #assignedPro-cell="{ row }">
+          <div v-if="row.original.assignedPro" class="min-w-0">
+            <p class="text-sm text-highlighted truncate">{{ row.original.assignedPro.businessName || row.original.assignedPro.proName || '—' }}</p>
+            <p class="text-xs text-muted truncate">{{ row.original.assignedPro.proEmail }}</p>
+          </div>
+          <span v-else class="text-xs text-muted">—</span>
+        </template>
         <template #status-cell="{ row }"><UBadge color="neutral" variant="subtle" size="xs">{{ row.original.status }}</UBadge></template>
         <template #state-cell="{ row }"><UBadge :color="row.original.isDisabled ? 'error' : 'success'" variant="subtle" size="xs">{{ row.original.isDisabled ? 'Disabled' : 'Active' }}</UBadge></template>
         <template #actions-cell="{ row }">
