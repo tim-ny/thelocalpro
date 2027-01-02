@@ -57,9 +57,9 @@ const columns: TableColumn<Row>[] = [
   { accessorKey: 'title', header: 'Title' },
   { accessorKey: 'customerName', header: 'Posted by' },
   { id: 'assignedPro', header: 'Assigned pro' },
-  { accessorKey: 'status', header: 'Status' },
+  { accessorKey: 'status', header: 'Job status' },
   { accessorKey: 'location', header: 'Location' },
-  { id: 'state', header: 'State' },
+  { id: 'state', header: 'Visibility' },
   { id: 'actions', header: '' },
 ]
 </script>
@@ -88,7 +88,7 @@ const columns: TableColumn<Row>[] = [
           <span v-else class="text-[11px] text-muted">Unassigned</span>
         </template>
         <template #status-cell="{ row }"><UBadge :color="statusColor(row.original.status)" variant="subtle" size="xs" class="capitalize">{{ statusLabel(row.original.status) }}</UBadge></template>
-        <template #state-cell="{ row }"><UBadge :color="row.original.isDisabled ? 'error' : 'success'" variant="subtle" size="xs">{{ row.original.isDisabled ? 'Disabled' : 'Active' }}</UBadge></template>
+        <template #state-cell="{ row }"><UBadge :color="row.original.isDisabled ? 'error' : 'success'" variant="subtle" size="xs">{{ row.original.isDisabled ? 'Disabled' : 'Enabled' }}</UBadge></template>
         <template #actions-cell="{ row }">
           <UDropdownMenu :items="actions(row.original)">
             <UButton color="neutral" variant="ghost" icon="i-lucide-ellipsis" :loading="busy===row.original.id" />
