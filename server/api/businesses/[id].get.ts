@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     location: businesses.location,
     logo: businesses.logo,
     website: businesses.website,
-    yearsExperience: businesses.yearsExperience,
+    yearsExperience: businesses.yearsInBusiness,
     serviceRadiusKm: businesses.serviceRadiusKm,
     serviceIds: businesses.serviceIds,
     userId: businesses.userId,
