@@ -38,9 +38,9 @@ function isToday(d: Date) { const t=new Date(); return d.getFullYear()===t.getFu
     </template>
     <div v-if="pending" class="space-y-2"><USkeleton v-for="n in 3" :key="n" class="h-12 w-full" /></div>
     <template v-else-if="calendar">
-      <div class="grid grid-cols-7 gap-px rounded-lg border border-default bg-default overflow-hidden text-xs">
-        <div v-for="d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']" :key="d" class="bg-elevated/40 p-2 text-center font-medium text-muted">{{ d }}</div>
-        <div v-for="d in days" :key="d.toISOString()" class="min-h-24 bg-default p-1.5" :class="!isSameMonth(d) ? 'opacity-40' : ''">
+      <div class="grid grid-cols-7 gap-px rounded-lg border border-default bg-muted/30 overflow-hidden text-xs">
+        <div v-for="d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']" :key="d" class="bg-elevated/30 p-2 text-center font-medium text-muted">{{ d }}</div>
+        <div v-for="d in days" :key="d.toISOString()" class="min-h-24 bg-default p-1.5" :class="!isSameMonth(d) ? 'bg-muted/10 text-muted/60' : ''">
           <div class="flex items-center justify-between">
             <span class="inline-flex size-6 items-center justify-center rounded-full text-[11px]" :class="isToday(d) ? 'bg-primary text-white' : 'text-muted'">{{ d.getDate() }}</span>
           </div>
