@@ -212,6 +212,8 @@ async function confirmLogout() { logoutOpen.value = false; await clear(); await 
 
 const logoInput = ref<HTMLInputElement | null>(null)
 const logoSaving = ref(false)
+const coverInput = ref<HTMLInputElement | null>(null)
+const coverSaving = ref(false)
 async function onLogoChange(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (!file) return
@@ -222,6 +224,17 @@ async function onLogoChange(e: Event) {
     await $fetch('/api/pro/logo', { method: 'POST', body: form })
     await refresh(); await refreshNuxtData('pro-dashboard')
   } finally { logoSaving.value = false; if (logoInput.value) logoInput.value.value = '' }
+}
+async function onCoverChange(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  coverSaving.value = true
+  try {
+    const form = new FormData()
+    form.append('cover', file, file.name)
+    await $fetch('/api/pro/cover', { method: 'POST', body: form })
+    await refresh(); await refreshNuxtData('pro-dashboard')
+  } finally { coverSaving.value = false; if (coverInput.value) coverInput.value.value = '' }
 }
 </script>
 
@@ -413,17 +426,30 @@ async function onLogoChange(e: Event) {
           <!-- BUSINESS -->
           <template v-else>
             <div v-if="section === 'profile'" class="space-y-6">
-              <div class="rounded-xl border border-default bg-default p-5 sm:p-6">
-                <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
-                  <button type="button" class="group relative shrink-0 self-start rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Change business logo" @click="logoInput?.click()">
-                    <UAvatar :src="business?.logo || undefined" :alt="business?.businessName || 'Business logo'" class="size-24 rounded-xl text-2xl ring-1 ring-default" />
-                    <span class="absolute inset-0 flex items-center justify-center rounded-xl bg-black/35 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><UIcon name="i-lucide-camera" class="size-5" /></span>
-                  </button>
-                  <div>
-                    <p class="text-base font-semibold text-highlighted">{{ business?.businessName || 'Business profile' }}</p>
-                    <p class="mt-1 text-sm text-muted">Business logo represents your business (not a personal profile picture).</p>
-                    <div class="mt-3"><UButton label="Change logo" icon="i-lucide-upload" color="neutral" variant="outline" size="sm" :loading="logoSaving" @click="logoInput?.click()" /></div>
-                    <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onLogoChange">
+              <div class="overflow-hidden rounded-xl border border-default bg-default">
+                <div class="relative h-36 sm:h-48 bg-gradient-to-r from-primary/20 via-primary/10 to-emerald-100 dark:to-emerald-950/30">
+                  <img v-if="business?.coverImage" :src="business.coverImage" :alt="`${business?.businessName || 'Business'} cover image`" class="absolute inset-0 h-full w-full object-cover">
+                  <div class="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
+                  <div class="absolute right-3 bottom-3">
+                    <UButton label="Change cover" icon="i-lucide-image-plus" color="neutral" variant="solid" size="sm" :loading="coverSaving" @click="coverInput?.click()" />
+                  </div>
+                  <input ref="coverInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onCoverChange">
+                </div>
+                <div class="p-5 sm:p-6">
+                  <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
+                    <button type="button" class="group relative shrink-0 self-start rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Change business logo" @click="logoInput?.click()">
+                      <UAvatar :src="business?.logo || undefined" :alt="business?.businessName || 'Business logo'" class="size-24 rounded-xl text-2xl ring-1 ring-default" />
+                      <span class="absolute inset-0 flex items-center justify-center rounded-xl bg-black/35 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><UIcon name="i-lucide-camera" class="size-5" /></span>
+                    </button>
+                    <div>
+                      <p class="text-base font-semibold text-highlighted">{{ business?.businessName || 'Business profile' }}</p>
+                      <p class="mt-1 text-sm text-muted">Your public portfolio shows your logo, cover image, services, completed jobs, and reviews.</p>
+                      <div class="mt-3 flex flex-wrap gap-2">
+                        <UButton label="Change logo" icon="i-lucide-upload" color="neutral" variant="outline" size="sm" :loading="logoSaving" @click="logoInput?.click()" />
+                        <UButton v-if="business?.slug || business?.id" :to="`/pros/${business?.slug || business?.id}`" target="_blank" label="View public portfolio" icon="i-lucide-external-link" color="neutral" variant="ghost" size="sm" />
+                      </div>
+                      <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onLogoChange">
+                    </div>
                   </div>
                 </div>
               </div>
@@ -434,7 +460,7 @@ async function onLogoChange(e: Event) {
                     <div class="flex items-center gap-2"><UIcon name="i-lucide-briefcase-business" class="size-4 text-primary" /><h3 class="font-semibold text-highlighted">Public portfolio</h3></div>
                     <p class="mt-1 text-sm text-muted">How customers see your business, performance, and feedback.</p>
                   </div>
-                  <UButton v-if="business?.id" :to="`/pros/${business.id}`" target="_blank" label="View public profile" size="sm" color="neutral" variant="outline" icon="i-lucide-external-link" />
+                  <UButton v-if="business?.id" :to="`/pros/${business?.slug || business.id}`" target="_blank" label="View public profile" size="sm" color="neutral" variant="outline" icon="i-lucide-external-link" />
                 </div>
                 <div class="mt-5 grid gap-3 sm:grid-cols-3">
                   <div class="rounded-lg border border-default p-4">

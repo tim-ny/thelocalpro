@@ -3,17 +3,23 @@ import { useDb } from '../../db'
 import { businesses, jobs, quotes, reviews, users, workCategories, workServices } from '../../db/schema'
 
 export default defineEventHandler(async (event) => {
-  const id = Number(getRouterParam(event, 'id'))
-  if (!Number.isInteger(id) || id <= 0) throw createError({ statusCode: 400, statusMessage: 'Invalid business id.' })
+  const raw = String(getRouterParam(event, 'id') || '').trim()
+  const asId = Number(raw)
+  const byId = Number.isInteger(asId) && asId > 0
+  if (!raw) throw createError({ statusCode: 400, statusMessage: 'Invalid business.' })
   const db = useDb()
 
   const [biz] = await db.select({
     id: businesses.id,
+    slug: businesses.slug,
     name: businesses.businessName,
     description: businesses.description,
     location: businesses.location,
     logo: businesses.logo,
+    coverImage: businesses.coverImage,
     website: businesses.website,
+    businessEmail: businesses.businessEmail,
+    phone: businesses.ownerPhone,
     yearsExperience: businesses.yearsInBusiness,
     serviceRadiusKm: businesses.serviceRadiusKm,
     serviceIds: businesses.serviceIds,
@@ -26,7 +32,7 @@ export default defineEventHandler(async (event) => {
     categorySlug: workCategories.slug,
   }).from(businesses)
     .leftJoin(workCategories, eq(businesses.categoryId, workCategories.id))
-    .where(eq(businesses.id, id))
+    .where(byId ? eq(businesses.id, asId) : eq(businesses.slug, raw))
     .limit(1)
 
   if (!biz) throw createError({ statusCode: 404, statusMessage: 'Business not found.' })

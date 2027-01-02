@@ -39,6 +39,7 @@ export default defineEventHandler(async (event) => {
 
   const rows = await db.select({
     id: businesses.id,
+    slug: businesses.slug,
     name: businesses.businessName,
     description: businesses.description,
     location: businesses.location,

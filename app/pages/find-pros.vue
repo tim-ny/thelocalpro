@@ -380,7 +380,7 @@ async function savePro(businessId: number) {
               <UBadge v-if="biz.verificationStatus === 'verified'" color="success" variant="subtle" size="xs">Verified</UBadge>
             </div>
             <div class="mt-4 flex flex-wrap items-center gap-2">
-              <UButton :to="`/pros/${biz.id}`" size="xs" color="primary" variant="soft" label="View profile" />
+              <UButton :to="`/pros/${biz.slug || biz.id}`" size="xs" color="primary" variant="soft" label="View profile" />
               <UButton :to="`/post-job?requestedBusinessId=${biz.id}&category=${biz.categorySlug || ''}&proName=${encodeURIComponent(biz.name)}`" size="xs" color="neutral" variant="outline" label="Request quote" icon="i-lucide-file-text" />
               <UButton size="xs" :color="savedIds.has(biz.id) ? 'primary' : 'neutral'" variant="ghost" icon="i-lucide-heart" :label="savedIds.has(biz.id) ? 'Saved' : 'Save'" :loading="saving === biz.id" @click="savePro(biz.id)" />
             </div>
