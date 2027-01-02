@@ -22,8 +22,8 @@ export default defineEventHandler(async (event) => {
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid quote details.' })
 
   const db = useDb()
-  const [job] = await db.select({ id: jobs.id, status: jobs.status, userId: jobs.userId, title: jobs.title }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
-  if (!job || !['active', 'quoted'].includes(job.status)) throw createError({ statusCode: 404, statusMessage: 'Job not available for quoting.' })
+  const [job] = await db.select({ id: jobs.id, status: jobs.status, userId: jobs.userId, title: jobs.title, isDisabled: jobs.isDisabled }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
+  if (!job || job.isDisabled || !['active', 'quoted'].includes(job.status)) throw createError({ statusCode: 404, statusMessage: 'Job not available for quoting.' })
 
   const existing = await db.select({ id: quotes.id }).from(quotes).where(and(eq(quotes.jobId, job.id), eq(quotes.proId, userId))).limit(1)
   if (existing[0]) throw createError({ statusCode: 409, statusMessage: 'You already quoted this job.' })

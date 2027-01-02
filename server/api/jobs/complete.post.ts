@@ -17,8 +17,9 @@ export default defineEventHandler(async (event) => {
   if (!parsed.success) throw createError({ statusCode: 422, statusMessage: 'Invalid job.' })
 
   const db = useDb()
-  const [job] = await db.select({ id: jobs.id, userId: jobs.userId, status: jobs.status, title: jobs.title, customerCompletedAt: jobs.customerCompletedAt, proCompletedAt: jobs.proCompletedAt }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
+  const [job] = await db.select({ id: jobs.id, userId: jobs.userId, status: jobs.status, title: jobs.title, customerCompletedAt: jobs.customerCompletedAt, proCompletedAt: jobs.proCompletedAt, isDisabled: jobs.isDisabled }).from(jobs).where(eq(jobs.id, parsed.data.jobId)).limit(1)
   if (!job || job.userId !== userId) throw createError({ statusCode: 404, statusMessage: 'Job not found.' })
+  if (job.isDisabled) throw createError({ statusCode: 403, statusMessage: 'This job post has been disabled by an admin.' })
   if (job.status !== 'in_progress' && job.status !== 'completed') throw createError({ statusCode: 409, statusMessage: 'Only in-progress jobs can be marked completed.' })
   if (job.customerCompletedAt && job.proCompletedAt) return { ok: true, status: 'completed' }
 

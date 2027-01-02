@@ -236,6 +236,7 @@ export const jobs = pgTable(
     requestedBusinessId: integer('requested_business_id').references(() => businesses.id, { onDelete: 'set null' }),
     customerCompletedAt: timestamp('customer_completed_at', { withTimezone: true }),
     proCompletedAt: timestamp('pro_completed_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

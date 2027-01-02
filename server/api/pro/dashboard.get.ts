@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
       })
       .from(jobMatches)
       .innerJoin(jobs, eq(jobMatches.jobId, jobs.id))
-      .where(and(eq(jobMatches.businessId, profile.id), inArray(jobs.status, ['active', 'quoted']), ne(jobs.userId, userId)))
+      .where(and(eq(jobMatches.businessId, profile.id), inArray(jobs.status, ['active', 'quoted']), ne(jobs.userId, userId), eq(jobs.isDisabled, false)))
       .orderBy(desc(jobMatches.score), desc(jobs.createdAt))
       .limit(50)
     // Exclude jobs this pro already quoted (they belong in Quoted/Handled, not "to quote").
@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
   let inProgressJobs: any[] = []
   let handledJobs: any[] = []
   if (handledJobIds.length) {
-    const rows = await db.select().from(jobs).where(inArray(jobs.id, handledJobIds)).orderBy(desc(jobs.updatedAt))
+    const rows = await db.select().from(jobs).where(and(inArray(jobs.id, handledJobIds), eq(jobs.isDisabled, false))).orderBy(desc(jobs.updatedAt))
     const byId = new Map(rows.map(r => [r.id, r]))
     quotedJobs = quotedJobIds.map(id => byId.get(id)).filter((j): any => !!j && j.status !== 'in_progress' && j.status !== 'completed' && j.status !== 'cancelled')
     inProgressJobs = rows.filter(j => j.status === 'in_progress')

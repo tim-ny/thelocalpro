@@ -25,8 +25,9 @@ export default defineEventHandler(async (event): Promise<{ message: InboxMessage
   const { jobId, proId, body } = parsed.data
   const db = useDb()
 
-  const [job] = await db.select({ userId: jobs.userId, title: jobs.title }).from(jobs).where(eq(jobs.id, jobId)).limit(1)
+  const [job] = await db.select({ userId: jobs.userId, title: jobs.title, isDisabled: jobs.isDisabled }).from(jobs).where(eq(jobs.id, jobId)).limit(1)
   if (!job) throw createError({ statusCode: 404, statusMessage: 'Job not found.' })
+  if (job.isDisabled) throw createError({ statusCode: 403, statusMessage: 'This job post has been disabled by an admin.' })
 
   const customerId = parsed.data.customerId ?? job.userId
   if (job.userId !== customerId) throw createError({ statusCode: 403, statusMessage: 'Invalid conversation.' })

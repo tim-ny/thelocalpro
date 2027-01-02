@@ -30,6 +30,7 @@ export interface DashboardJob {
   status: DashboardJobStatus
   createdAt: string
   updatedAt: string
+  cancelledAt?: string | null
   attachments?: DashboardJobAttachment[]
   quotes?: DashboardJobQuote[]
   quoteCount?: number
@@ -76,6 +77,7 @@ export interface DashboardResponse {
   activeJobs: DashboardJob[]
   quotedJobs: DashboardJob[]
   inProgressJobs: DashboardJob[]
+  cancelledJobs: DashboardJob[]
   allJobs: DashboardJob[]
   recentMessages: DashboardMessage[]
   stats: DashboardStats

@@ -18,6 +18,7 @@ const props = withDefaults(
     allowComplete?: boolean
     allowReview?: boolean
     allowCustomerReview?: boolean
+    allowUndoCancel?: boolean
     statusActionScope?: 'customer' | 'pro'
   }>(),
   {
@@ -33,6 +34,7 @@ const props = withDefaults(
     allowComplete: false,
     allowReview: false,
     allowCustomerReview: false,
+    allowUndoCancel: false,
     statusActionScope: 'customer',
   },
 )
@@ -128,16 +130,47 @@ function isLowestQuote(quote: NonNullable<DashboardJob['quotes']>[number], quote
   return quote.status === 'pending' && quote.amount === min
 }
 
+const confirmCancelJobId = ref<number | null>(null)
+const confirmCompleteJobId = ref<number | null>(null)
+
+function requestCancelJob(jobId: number) {
+  confirmCancelJobId.value = jobId
+}
+function requestCompleteJob(jobId: number) {
+  confirmCompleteJobId.value = jobId
+}
+
 async function cancelJob(jobId: number) {
   actionBusyId.value = jobId
   actionNotice.value = null
   try {
     await $fetch('/api/jobs/cancel', { method: 'POST', body: { jobId } })
-    actionNotice.value = { jobId, color: 'success', title: 'Job cancelled.' }
+    actionNotice.value = { jobId, color: 'success', title: 'Job cancelled. You can undo this within 10 minutes.' }
+    confirmCancelJobId.value = null
     await refreshScope()
   } catch (e: unknown) {
     const err = e as { data?: { statusMessage?: string }; message?: string }
     actionNotice.value = { jobId, color: 'error', title: err?.data?.statusMessage || err?.message || 'Could not cancel job.' }
+  } finally {
+    actionBusyId.value = null
+  }
+}
+
+function canUndoCancel(job: DashboardJob) {
+  if (job.status !== 'cancelled' || !job.cancelledAt) return false
+  return Date.now() - new Date(job.cancelledAt).getTime() <= 10 * 60 * 1000
+}
+
+async function undoCancel(jobId: number) {
+  actionBusyId.value = jobId
+  actionNotice.value = null
+  try {
+    await $fetch('/api/jobs/undo-cancel', { method: 'POST', body: { jobId } })
+    actionNotice.value = { jobId, color: 'success', title: 'Job restored.' }
+    await refreshScope()
+  } catch (e: unknown) {
+    const err = e as { data?: { statusMessage?: string }; message?: string }
+    actionNotice.value = { jobId, color: 'error', title: err?.data?.statusMessage || err?.message || 'Could not restore job.' }
   } finally {
     actionBusyId.value = null
   }
@@ -154,6 +187,7 @@ async function completeJob(jobId: number) {
       color: 'success',
       title: res?.status === 'completed' ? 'Job completed by both parties.' : 'Completion confirmed. Waiting for the other party to confirm.',
     }
+    confirmCompleteJobId.value = null
     await refreshScope()
   } catch (e: unknown) {
     const err = e as { data?: { statusMessage?: string }; message?: string }
@@ -484,7 +518,7 @@ function postedLabel(value: string): string {
               </li>
             </ul>
 
-            <div v-if="(props.allowCancel && ['active','quoted'].includes(job.status)) || (props.allowComplete && job.status === 'in_progress') || (props.allowReview && job.status === 'completed') || (props.allowCustomerReview && job.status === 'completed')" class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-4">
+            <div v-if="(props.allowCancel && ['active','quoted'].includes(job.status)) || (props.allowUndoCancel && canUndoCancel(job)) || (props.allowComplete && job.status === 'in_progress') || (props.allowReview && job.status === 'completed') || (props.allowCustomerReview && job.status === 'completed')" class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-4">
               <UButton
                 v-if="props.allowCancel && ['active','quoted'].includes(job.status)"
                 label="Cancel job"
@@ -493,8 +527,20 @@ function postedLabel(value: string): string {
                 variant="outline"
                 :loading="actionBusyId === job.id"
                 :disabled="actionBusyId !== null"
-                @click="cancelJob(job.id)"
+                @click="requestCancelJob(job.id)"
               />
+              <UButton
+                v-if="props.allowUndoCancel && canUndoCancel(job)"
+                label="Undo cancel"
+                size="xs"
+                color="primary"
+                variant="soft"
+                icon="i-lucide-undo-2"
+                :loading="actionBusyId === job.id"
+                :disabled="actionBusyId !== null"
+                @click="undoCancel(job.id)"
+              />
+              <span v-if="props.allowUndoCancel && job.status === 'cancelled' && !canUndoCancel(job)" class="text-xs text-muted">Cancellation is final after 10 minutes.</span>
               <UButton
                 v-if="props.allowComplete && job.status === 'in_progress'"
                 label="Mark completed"
@@ -503,7 +549,7 @@ function postedLabel(value: string): string {
                 variant="soft"
                 :loading="actionBusyId === job.id"
                 :disabled="actionBusyId !== null"
-                @click="completeJob(job.id)"
+                @click="requestCompleteJob(job.id)"
               />
               <UButton
                 v-if="props.allowReview && job.status === 'completed' && !reviewedJobIds.has(job.id)"
@@ -582,5 +628,29 @@ function postedLabel(value: string): string {
     <div v-if="totalPages > 1" class="flex justify-center pt-2">
       <UPagination v-model:page="page" :total="total" :items-per-page="pageSize" />
     </div>
+
+    <UModal :open="confirmCancelJobId !== null" title="Cancel this job?" @update:open="(v: boolean) => { if (!v) confirmCancelJobId = null }">
+      <template #body>
+        <div class="space-y-3">
+          <p class="text-sm text-muted">Are you sure you want to cancel this job? You’ll be able to undo the cancellation for 10 minutes. After that, it can’t be reversed.</p>
+          <div class="flex justify-end gap-2">
+            <UButton label="Keep job" color="neutral" variant="ghost" @click="confirmCancelJobId = null" />
+            <UButton label="Cancel job" color="error" :loading="confirmCancelJobId !== null && actionBusyId === confirmCancelJobId" @click="confirmCancelJobId && cancelJob(confirmCancelJobId)" />
+          </div>
+        </div>
+      </template>
+    </UModal>
+
+    <UModal :open="confirmCompleteJobId !== null" title="Mark job as completed?" @update:open="(v: boolean) => { if (!v) confirmCompleteJobId = null }">
+      <template #body>
+        <div class="space-y-3">
+          <p class="text-sm text-muted">Confirm that this job should be marked as completed. The job will only be fully completed after both parties confirm.</p>
+          <div class="flex justify-end gap-2">
+            <UButton label="Not yet" color="neutral" variant="ghost" @click="confirmCompleteJobId = null" />
+            <UButton label="Confirm completion" color="primary" :loading="confirmCompleteJobId !== null && actionBusyId === confirmCompleteJobId" @click="confirmCompleteJobId && completeJob(confirmCompleteJobId)" />
+          </div>
+        </div>
+      </template>
+    </UModal>
   </div>
 </template>

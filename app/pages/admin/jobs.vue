@@ -14,9 +14,26 @@ watch(q, () => { page.value = 1 })
 const total = computed(() => rows.value.length)
 const pagedRows = computed(() => rows.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 
+const confirmAction = ref<{ kind: 'toggle' | 'delete'; job: Row } | null>(null)
+
 async function save(job: any) { busy.value = job.id; try { await $fetch(`/api/admin/jobs/${job.id}`, { method: 'PATCH', body: { title: job.title, status: job.status, location: job.location, category: job.category, isDisabled: job.isDisabled } }); await refresh() } finally { busy.value = null } }
-async function toggle(job:any){ job.isDisabled=!job.isDisabled; await save(job) }
-async function removeJob(id:number){ if(!confirm('Delete this job?')) return; busy.value=id; try{ await $fetch(`/api/admin/jobs/${id}`,{method:'DELETE'}); await refresh() } finally { busy.value=null } }
+async function runConfirmedAction() {
+  const action = confirmAction.value
+  if (!action) return
+  if (action.kind === 'toggle') {
+    const job = action.job
+    job.isDisabled = !job.isDisabled
+    confirmAction.value = null
+    await save(job)
+    return
+  }
+  busy.value = action.job.id
+  try {
+    await $fetch(`/api/admin/jobs/${action.job.id}`, { method: 'DELETE' })
+    confirmAction.value = null
+    await refresh()
+  } finally { busy.value = null }
+}
 
 function statusColor(status: string) {
   if (status === 'completed') return 'success' as const
@@ -31,8 +48,8 @@ function statusLabel(status: string) {
 
 function actions(job: Row) {
   return [[
-    { label: job.isDisabled ? 'Enable' : 'Disable', icon: job.isDisabled ? 'i-lucide-check-circle' : 'i-lucide-ban', onSelect: () => toggle(job) },
-    { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => removeJob(job.id) },
+    { label: job.isDisabled ? 'Enable' : 'Disable', icon: job.isDisabled ? 'i-lucide-check-circle' : 'i-lucide-ban', onSelect: () => { confirmAction.value = { kind: 'toggle', job } } },
+    { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => { confirmAction.value = { kind: 'delete', job } } },
   ]]
 }
 
@@ -83,5 +100,21 @@ const columns: TableColumn<Row>[] = [
         <UPagination v-model:page="page" :items-per-page="pageSize" :total="total" />
       </div>
     </UCard>
+
+    <UModal :open="!!confirmAction" :title="confirmAction?.kind === 'delete' ? 'Delete job post?' : (confirmAction?.job.isDisabled ? 'Enable job post?' : 'Disable job post?')" @update:open="(v:boolean) => { if (!v) confirmAction = null }">
+      <template #body>
+        <div class="space-y-3">
+          <p class="text-sm text-muted">
+            <template v-if="confirmAction?.kind === 'delete'">This will permanently delete the selected job post. This action cannot be undone.</template>
+            <template v-else-if="confirmAction?.job.isDisabled">This will make the job post visible/usable again according to normal rules.</template>
+            <template v-else>Disabling this job post will hide it from customers and pros and prevent further actions on it.</template>
+          </p>
+          <div class="flex justify-end gap-2">
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="confirmAction = null" />
+            <UButton :label="confirmAction?.kind === 'delete' ? 'Delete job' : (confirmAction?.job.isDisabled ? 'Enable job' : 'Disable job')" :color="confirmAction?.kind === 'delete' || !confirmAction?.job.isDisabled ? 'error' : 'primary'" :loading="busy !== null" @click="runConfirmedAction" />
+          </div>
+        </div>
+      </template>
+    </UModal>
   </div>
 </template>

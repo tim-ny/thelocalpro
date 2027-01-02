@@ -16,13 +16,14 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const [row] = await db
-    .select({ jobId: jobs.id, jobStatus: jobs.status, jobTitle: jobs.title, customerId: jobs.userId, quoteStatus: quotes.status, customerCompletedAt: jobs.customerCompletedAt, proCompletedAt: jobs.proCompletedAt })
+    .select({ jobId: jobs.id, jobStatus: jobs.status, jobTitle: jobs.title, customerId: jobs.userId, quoteStatus: quotes.status, customerCompletedAt: jobs.customerCompletedAt, proCompletedAt: jobs.proCompletedAt, isDisabled: jobs.isDisabled })
     .from(jobs)
     .innerJoin(quotes, and(eq(quotes.jobId, jobs.id), eq(quotes.proId, userId)))
     .where(eq(jobs.id, parsed.data.jobId))
     .limit(1)
 
   if (!row) throw createError({ statusCode: 404, statusMessage: 'Job not found.' })
+  if (row.isDisabled) throw createError({ statusCode: 403, statusMessage: 'This job post has been disabled by an admin.' })
   if (row.quoteStatus !== 'accepted' || (row.jobStatus !== 'in_progress' && row.jobStatus !== 'completed')) {
     throw createError({ statusCode: 409, statusMessage: 'Only accepted in-progress jobs can be marked completed.' })
   }

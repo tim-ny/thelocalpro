@@ -14,6 +14,7 @@ type JobRow = {
   budgetMax: number | null
   preferredTiming: string | null
   status: DashboardJob['status']
+  cancelledAt: Date | null
   createdAt: Date
   updatedAt: Date
 }
@@ -21,6 +22,7 @@ type JobRow = {
 function serializeJob(job: JobRow, attachments: DashboardJob['attachments'] = [], jobQuotes: DashboardJob['quotes'] = []): DashboardJob {
   return {
     ...job,
+    cancelledAt: job.cancelledAt?.toISOString() ?? null,
     createdAt: job.createdAt.toISOString(),
     updatedAt: job.updatedAt.toISOString(),
     attachments,
@@ -45,6 +47,7 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
     budgetMax: jobs.budgetMax,
     preferredTiming: jobs.preferredTiming,
     status: jobs.status,
+    cancelledAt: jobs.cancelledAt,
     createdAt: jobs.createdAt,
     updatedAt: jobs.updatedAt,
   }
@@ -55,7 +58,7 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
       emailVerifiedAt: users.emailVerifiedAt, phoneVerifiedAt: users.phoneVerifiedAt, marketingOptIn: users.marketingOptIn, createdAt: users.createdAt,
     }).from(users).where(eq(users.id, userId)).limit(1),
 
-    db.select(jobSelection).from(jobs).where(eq(jobs.userId, userId)).orderBy(desc(jobs.updatedAt)).limit(100),
+    db.select(jobSelection).from(jobs).where(and(eq(jobs.userId, userId), eq(jobs.isDisabled, false))).orderBy(desc(jobs.updatedAt)).limit(100),
 
     db.select({ id: messages.id, jobId: messages.jobId, senderId: messages.senderId, recipientId: messages.recipientId, body: messages.body, readAt: messages.readAt, createdAt: messages.createdAt })
       .from(messages).where(or(eq(messages.senderId, userId), eq(messages.recipientId, userId))).orderBy(desc(messages.createdAt)).limit(10),
@@ -208,9 +211,11 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
     allJobs = [...demoQuoted, ...demoInProgress]
   }
 
+  const tenMinutesAgo = Date.now() - 10 * 60 * 1000
   const activeJobs = allJobs.filter((job) => job.status === 'active')
   const quotedJobs = allJobs.filter((job) => job.status === 'quoted')
   const inProgressJobs = allJobs.filter((job) => job.status === 'in_progress')
+  const cancelledJobs = allJobs.filter((job) => job.status === 'cancelled' && job.cancelledAt && new Date(job.cancelledAt).getTime() >= tenMinutesAgo)
 
   return {
     profile: {
@@ -220,6 +225,7 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
     activeJobs,
     quotedJobs,
     inProgressJobs,
+    cancelledJobs,
     allJobs,
     recentMessages: recentMessages.map((message) => ({ ...message, readAt: message.readAt?.toISOString() ?? null, createdAt: message.createdAt.toISOString() })),
     stats: { active: activeJobs.length, quoted: quotedJobs.length, inProgress: inProgressJobs.length, unreadMessages: unreadRows[0]?.count ?? 0 },
